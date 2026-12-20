@@ -315,7 +315,7 @@ export async function exportParentData(parentId: number) {
       .where(eq(parents.id, parentId))
       .limit(1);
 
-    const [consents, withdrawals, children, sessions, events, retentionLogs] = await Promise.all([
+    const [consents, withdrawals, children, sessions, events, retentionLogs, voiceUsage] = await Promise.all([
       db.select().from(consentRecords).where(eq(consentRecords.parentId, parentId)).orderBy(desc(consentRecords.acceptedAt)),
       db.select().from(consentWithdrawals).where(eq(consentWithdrawals.parentId, parentId)).orderBy(desc(consentWithdrawals.withdrawnAt)),
       db.select().from(childProfiles).where(eq(childProfiles.parentId, parentId)).orderBy(childProfiles.createdAt),
@@ -357,6 +357,14 @@ export async function exportParentData(parentId: number) {
       db.select().from(dataRetentionLogs)
         .where(eq(dataRetentionLogs.parentId, parentId))
         .orderBy(desc(dataRetentionLogs.createdAt)),
+      db.select({
+        startedAt: voiceUsageLedger.startedAt,
+        endedAt: voiceUsageLedger.endedAt,
+        durationSeconds: voiceUsageLedger.durationSeconds,
+        recordedAt: voiceUsageLedger.recordedAt,
+      }).from(voiceUsageLedger)
+        .where(eq(voiceUsageLedger.parentId, parentId))
+        .orderBy(desc(voiceUsageLedger.startedAt)),
     ]);
 
     return {
@@ -368,6 +376,7 @@ export async function exportParentData(parentId: number) {
       conversationSessions: sessions,
       safeguardingEvents: events,
       dataRetentionLogs: retentionLogs,
+      voiceUsage,
     };
   } catch (error) {
     handleDbError('exportParentData', error);
