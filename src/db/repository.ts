@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, pool } from './index.ts';
 import {
   childProfiles,
   consentRecords,
@@ -476,6 +476,29 @@ export async function deleteChildProfile(parentId: number, childId: number) {
     return true;
   } catch (error) {
     handleDbError('deleteChildProfile', error);
+  }
+}
+
+export async function getParentVoiceUsageLast24Hours(parentId: number): Promise<number> {
+  try {
+    const result = await pool.query<{ used_seconds: string | number }>(
+      `SELECT COALESCE(
+         SUM(
+           CASE
+             WHEN status = 'active' THEN EXTRACT(EPOCH FROM (NOW() - started_at))
+             ELSE duration_seconds
+           END
+         ),
+         0
+       ) AS used_seconds
+       FROM conversation_sessions
+       WHERE parent_id = $1
+         AND started_at >= NOW() - INTERVAL '24 hours'`,
+      [parentId],
+    );
+    return Math.max(0, Math.floor(Number(result.rows[0]?.used_seconds ?? 0)));
+  } catch (error) {
+    handleDbError('getParentVoiceUsageLast24Hours', error);
   }
 }
 
