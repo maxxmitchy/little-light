@@ -146,7 +146,7 @@ export default function App() {
   if (!bootstrap) return null;
 
   // Mandatory Verifiable Parental Consent Gate
-  if (!bootstrap.consent) {
+  if (!bootstrap.consent || bootstrap.consent.consentVersion !== '1.2') {
     return (
       <ParentalConsentFlow
         defaultName={firebaseUser.displayName || ''}
