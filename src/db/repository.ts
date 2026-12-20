@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   childProfiles,
@@ -89,6 +89,15 @@ export async function updateParentSettings(
       .set(patch)
       .where(eq(parents.id, parentId))
       .returning();
+
+    if (updates.dataRetentionDays !== undefined) {
+      await db
+        .update(conversationSessions)
+        .set({
+          retentionExpiresAt: sql`${conversationSessions.startedAt} + (${updates.dataRetentionDays} * interval '1 day')`,
+        })
+        .where(eq(conversationSessions.parentId, parentId));
+    }
     return result[0];
   } catch (error) {
     handleDbError('updateParentSettings', error);
