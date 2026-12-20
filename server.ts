@@ -102,6 +102,9 @@ const parentSettingsSchema = z.object({
 });
 
 async function startServer() {
+  if (isProduction) {
+    throw new Error('Little Light production startup is blocked until a child-permitted AI provider and its required data-retention approvals are configured. Gemini is development-only for synthetic test data.');
+  }
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
