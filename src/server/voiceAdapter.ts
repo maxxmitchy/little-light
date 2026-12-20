@@ -138,6 +138,10 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
     let aiCurrentlySpeaking = false;
     let finalized = false;
     let safeguardingFlagged = false;
+    let currentTurnSafeguardingFlagged = false;
+    let pendingOutputAudio: string[] = [];
+    let pendingOutputTranscript = '';
+    let safeguardingCheckPromise: Promise<void> = Promise.resolve();
     let turnCount = 0;
     let lastCardShownId: string | null = null;
 
@@ -246,6 +250,7 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
       const evaluation = await evaluateUtteranceSafeguarding(text, childContext.age);
       if (evaluation.flagged) {
         safeguardingFlagged = true;
+        currentTurnSafeguardingFlagged = true;
         await createSafeguardingEvent(parentId, {
           childId,
           sessionId: dbSessionId,
@@ -534,46 +539,61 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                   safeguardingCheckTimer = setTimeout(() => {
                     const chunk = inputTranscriptBuffer;
                     inputTranscriptBuffer = '';
-                    void runSafeguardingFlush(chunk);
+                    if (chunk.trim()) {
+                      safeguardingCheckPromise = safeguardingCheckPromise.then(() => runSafeguardingFlush(chunk));
+                    }
                   }, 1400);
                 }
 
                 if (content.outputTranscription?.text) {
                   outputTranscriptBuffer += content.outputTranscription.text;
-                  safeSend(clientWs, {
-                    type: 'output_transcript',
-                    text: content.outputTranscription.text,
-                  });
+                  pendingOutputTranscript += content.outputTranscription.text;
                 }
 
                 for (const part of content.modelTurn?.parts ?? []) {
                   if (part.inlineData?.data) {
                     aiCurrentlySpeaking = true;
                     clearSilenceTimer();
-                    safeSend(clientWs, {
-                      type: 'audio',
-                      audio: part.inlineData.data,
-                    });
+                    pendingOutputAudio.push(part.inlineData.data);
                   }
                 }
 
                 if (content.turnComplete) {
                   aiCurrentlySpeaking = false;
+                  if (safeguardingCheckTimer) {
+                    clearTimeout(safeguardingCheckTimer);
+                    safeguardingCheckTimer = null;
+                  }
                   if (inputTranscriptBuffer.trim()) {
                     const chunk = inputTranscriptBuffer;
                     inputTranscriptBuffer = '';
-                    void runSafeguardingFlush(chunk);
+                    safeguardingCheckPromise = safeguardingCheckPromise.then(() => runSafeguardingFlush(chunk));
                   }
-                  if (outputTranscriptBuffer.trim()) {
-                    transcriptLines.push({
-                      speaker: 'assistant',
-                      text: outputTranscriptBuffer.trim(),
-                    });
-                    outputTranscriptBuffer = '';
-                  }
-                  safeSend(clientWs, { type: 'turn_complete' });
-                  // Start gentle proactive silence monitor after Little Light finishes speaking
-                  scheduleProactiveSilenceNudge();
+                  void safeguardingCheckPromise.then(async () => {
+                    if (!currentTurnSafeguardingFlagged && !finalized) {
+                      for (const audio of pendingOutputAudio) {
+                        safeSend(clientWs, { type: 'audio', audio });
+                      }
+                      if (pendingOutputTranscript.trim()) {
+                        safeSend(clientWs, { type: 'output_transcript', text: pendingOutputTranscript.trim() });
+                        transcriptLines.push({ speaker: 'assistant', text: pendingOutputTranscript.trim() });
+                      }
+                      safeSend(clientWs, { type: 'turn_complete' });
+                    } else {
+                      pendingOutputAudio = [];
+                      pendingOutputTranscript = '';
+                    }
+                    pendingOutputAudio = [];
+                    pendingOutputTranscript = '';
+                    currentTurnSafeguardingFlagged = false;
+                    if (!finalized) scheduleProactiveSilenceNudge();
+                  }).catch(async (error) => {
+                    console.error('[VoiceAdapter] Safeguarding pipeline failed:', error);
+                    pendingOutputAudio = [];
+                    pendingOutputTranscript = '';
+                    safeSend(clientWs, { type: 'safeguarding_notice', caregiverImplicated: false, message: 'Let us pause our chat for now. Please find a trusted grown-up to sit with you. You have done nothing wrong.' });
+                    await finalizeSession('safeguarding');
+                  });
                 }
               },
               onerror: (err: unknown) => {
