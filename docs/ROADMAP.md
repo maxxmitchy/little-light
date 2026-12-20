@@ -23,7 +23,7 @@ Success is measured by learning outcomes, parent-child activities completed, age
 | Wave 1 — child safety and session security | Implemented, unverified | 65% | Fail-closed moderation, parent PIN, bounded WebSockets and session controls committed; needs typecheck, tests, adversarial and real-device validation |
 | Wave 2 — privacy, consent and family controls | Partially implemented | 55% | Consent withdrawal, export, deletion and retention paths exist; guardian verification, independent escalation, privacy counsel and end-to-end tests remain |
 | Wave 3 — reliability, cost and operations | Partially implemented | 45% | PostgreSQL migrations, readiness, maintenance and usage ledger exist; CI and backup/restore, deployment, load and monitoring evidence remain |
-| Wave 4 — product learning experience | In progress | 40% | Existing story/character library plus 10 rewritten parent-led mini lessons with scripts, steps, examples, age adaptations, outcomes and specific safety guidance; CI verification pending |
+| Wave 4 — product learning experience | In progress | 45% | 10 Daily Discoveries plus all 9 Bible stories and 18 character modules now have parent-led, age-adapted practical guides; curriculum map, progress model, reviewed activity breadth and educator validation remain |
 | Wave 5 — subscription and growth | Planned | 10% | Pricing and entitlement design, billing, family value reporting and subscription operations |
 | Wave 6 — Nigeria localisation and international readiness | Foundation exists | 15% | Nigeria timezone and language options are represented; local language content/audio QA and country-by-country compliance remain |
 
@@ -155,6 +155,10 @@ Evaluate a small, managed container runtime plus managed PostgreSQL in the same 
 
 ### Product increments
 - [ ] Build a structured curriculum map by age band (2–3, 4–5, 6), pillar, skill, prerequisite and learning objective.
+- [x] Add structured parent-led learning guides for all 9 existing Bible stories: preparation, child introduction, exact parent wording, sequenced follow-up activity, example, age adaptation, learning outcome and safety note.
+- [x] Add practical parent-led guides for all 18 character modules, including age adaptations and explicit safeguarding/boundary guidance.
+- [x] Update the learning library UI to show guided story follow-ups and practical character activities alongside the existing age-banded narratives and objectives.
+- [x] Add automated coverage tests requiring every published story and character module to have complete structured guides.
 - [x] Add a deterministic, age-adapted Daily Discovery parent dashboard feature with 10 parent-child activities across literacy, numeracy, science, creativity, wellbeing, movement and social learning.
 - [x] Rewrite all 10 activities as actionable mini lessons with child-friendly introductions, parent scripts, numbered steps, examples, age-specific adaptations, learning outcomes, materials, parent guidance and safety notes.
 - [x] Expand the parent dashboard to show the full lesson flow instead of vague summary paragraphs.
@@ -253,7 +257,8 @@ Evaluate a small, managed container runtime plus managed PostgreSQL in the same 
 
 ## Change log
 
-- **2026-12-20:** Rewrote all 10 Daily Discovery activities as concrete parent-led mini lessons; updated the dashboard lesson presentation and added content-quality regression tests. Commit `76d9a2ff865b01fa42067316a465291af2e1e0f5`; CI run #166 pending at time of roadmap update.
+- **2026-12-20:** Rewrote all 10 Daily Discovery activities as concrete parent-led mini lessons; updated the dashboard lesson presentation and added content-quality regression tests. CI run #167 passed all configured checks.
+- **2026-12-20:** Added complete parent-led learning guides for all 9 Bible stories and 18 character modules; expanded learning library UI and added automated guide coverage/safety tests. Implementation commit `6c96575721f59df68a6fe9fa1f2e3038cb0b1c22`; tests commit `82660166a065c187de0c2a44924264913bed324d`; CI run #170 pending at time of update.
 - **2026-12-20:** Reviewed AI Studio push `e6cbc52`. Confirmed `api_rate_limits` migration `0004_api_rate_limits.sql` already exists and matches the new Drizzle table; the initial missing-migration concern was not valid. Same-host WebSocket origin handling and structured SQL fallback are retained. CI run #162 passed all configured checks. Flagged disabled Firebase token-revocation checks for a route-sensitive security review.
 - **2026-12-20:** Created living roadmap from the Wave 0 source audit and current implementation review. Recorded current code-level progress separately from runtime verification.
 - **2026-12-20:** Resolved the Vite 8.4.4 / esbuild peer dependency conflict by updating the root esbuild range to `^0.28.0`.
