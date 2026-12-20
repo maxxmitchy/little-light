@@ -106,6 +106,18 @@ export const conversationSessions = pgTable('conversation_sessions', {
   retentionExpiresAt: timestamp('retention_expires_at'),
 });
 
+export const voiceUsageLedger = pgTable('voice_usage_ledger', {
+  id: serial('id').primaryKey(),
+  parentId: integer('parent_id')
+    .references(() => parents.id, { onDelete: 'cascade' })
+    .notNull(),
+  sessionId: integer('session_id').notNull().unique(),
+  startedAt: timestamp('started_at').notNull(),
+  endedAt: timestamp('ended_at').notNull(),
+  durationSeconds: integer('duration_seconds').notNull(),
+  recordedAt: timestamp('recorded_at').defaultNow().notNull(),
+});
+
 export const safeguardingEvents = pgTable('safeguarding_events', {
   id: serial('id').primaryKey(),
   parentId: integer('parent_id')
