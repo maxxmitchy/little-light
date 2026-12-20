@@ -39,6 +39,18 @@ export const consentRecords = pgTable('consent_records', {
   acceptedAt: timestamp('accepted_at').defaultNow().notNull(),
 });
 
+export const consentWithdrawals = pgTable('consent_withdrawals', {
+  id: serial('id').primaryKey(),
+  parentId: integer('parent_id')
+    .references(() => parents.id, { onDelete: 'cascade' })
+    .notNull(),
+  consentRecordId: integer('consent_record_id')
+    .references(() => consentRecords.id, { onDelete: 'cascade' })
+    .notNull()
+    .unique(),
+  withdrawnAt: timestamp('withdrawn_at').defaultNow().notNull(),
+});
+
 export const childProfiles = pgTable('child_profiles', {
   id: serial('id').primaryKey(),
   parentId: integer('parent_id')
