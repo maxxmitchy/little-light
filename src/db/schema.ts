@@ -1,8 +1,11 @@
 import { relations } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
+  index,
   integer,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -143,6 +146,20 @@ export const dataRetentionLogs = pgTable('data_retention_logs', {
   targetDescription: text('target_description').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+export const apiRateLimits = pgTable(
+  'api_rate_limits',
+  {
+    bucketKey: text('bucket_key').notNull(),
+    windowEpoch: bigint('window_epoch', { mode: 'number' }).notNull(),
+    requestCount: integer('request_count').notNull().default(0),
+    expiresAt: timestamp('expires_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.bucketKey, table.windowEpoch] }),
+    index('api_rate_limits_expires_idx').on(table.expiresAt),
+  ],
+);
 
 export const parentsRelations = relations(parents, ({ many }) => ({
   consents: many(consentRecords),

@@ -7,25 +7,28 @@ declare global {
 }
 
 function databasePoolConfig() {
-  const connectionString = process.env.DATABASE_URL;
-  const legacyConfig = {
+  const rawConnectionString = (process.env.DATABASE_URL || '').trim();
+  const validConnectionString = /^postgres(ql)?:\/\//i.test(rawConnectionString)
+    ? rawConnectionString
+    : '';
+  const sqlConfig = {
     host: process.env.SQL_HOST,
     user: process.env.SQL_USER,
     password: process.env.SQL_PASSWORD,
     database: process.env.SQL_DB_NAME,
     port: process.env.SQL_PORT ? Number(process.env.SQL_PORT) : 5432,
   };
-  const hasLegacyConfig = Boolean(
-    legacyConfig.host && legacyConfig.user && legacyConfig.password && legacyConfig.database,
+  const hasSqlConfig = Boolean(
+    sqlConfig.host && sqlConfig.user && sqlConfig.password && sqlConfig.database,
   );
 
-  if (process.env.NODE_ENV === 'production' && !connectionString && !hasLegacyConfig) {
-    throw new Error('DATABASE_URL (or the complete legacy SQL_* configuration) is required in production.');
+  if (process.env.NODE_ENV === 'production' && !hasSqlConfig && !validConnectionString) {
+    throw new Error('Structured SQL_* configuration (or a valid DATABASE_URL) is required in production.');
   }
 
   const sslEnabled = process.env.DATABASE_SSL === 'true';
   return {
-    ...(connectionString ? { connectionString } : legacyConfig),
+    ...(hasSqlConfig ? sqlConfig : { connectionString: validConnectionString }),
     ...(sslEnabled ? { ssl: { rejectUnauthorized: true } } : {}),
     max: Number.isInteger(Number(process.env.DATABASE_POOL_MAX || 5)) && Number(process.env.DATABASE_POOL_MAX || 5) > 0
       ? Math.min(20, Number(process.env.DATABASE_POOL_MAX || 5))

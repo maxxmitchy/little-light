@@ -24,7 +24,7 @@ export const requireAuth = async (
   }
 
   try {
-    req.user = await adminAuth.verifyIdToken(token, true);
+    req.user = await adminAuth.verifyIdToken(token);
     next();
     return;
   } catch (error) {

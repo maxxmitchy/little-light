@@ -430,7 +430,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
         if (starting || liveSession) return;
         starting = true;
         try {
-          const decoded = await adminAuth.verifyIdToken(msg.token, true);
+          const decoded = await adminAuth.verifyIdToken(msg.token);
           const parent = await getOrCreateParent(
             decoded.uid,
             decoded.email ?? '',

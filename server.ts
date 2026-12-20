@@ -538,7 +538,8 @@ async function startServer() {
   const server = http.createServer(app);
 
   // Restrict browser WebSocket upgrades to known application origins and bounded connections.
-  const configuredOrigins = (process.env.ALLOWED_ORIGINS || process.env.APP_URL || '')
+  const configuredOrigins = [process.env.ALLOWED_ORIGINS || '', process.env.APP_URL || '']
+    .join(',')
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean)
@@ -572,7 +573,12 @@ async function startServer() {
       return;
     }
     const origin = req.headers.origin;
-    const originAllowed = typeof origin === 'string' && allowedOrigins.has(origin);
+    const hostHeader = req.headers.host;
+    const isSameHostOrigin =
+      typeof origin === 'string' &&
+      typeof hostHeader === 'string' &&
+      (origin === `https://${hostHeader}` || (!isProduction && origin === `http://${hostHeader}`));
+    const originAllowed = typeof origin === 'string' && (allowedOrigins.has(origin) || isSameHostOrigin);
     if (
       pathname !== '/ws/live' ||
       (!originAllowed && (isProduction || Boolean(origin))) ||
