@@ -117,6 +117,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   const [savingSettings, setSavingSettings] = useState(false);
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [confirmConsentWithdrawal, setConfirmConsentWithdrawal] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
 
   const selectedChild = useMemo(
     () =>
@@ -332,6 +333,27 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
       await onRefresh();
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to withdraw parental consent.');
+    }
+  };
+
+  const handleExportData = async () => {
+    setExportingData(true);
+    try {
+      const res = await authFetch('/api/parent/export');
+      if (!res.ok) throw new Error('Unable to export family data.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `little-light-family-data-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to export family data.');
+    } finally {
+      setExportingData(false);
     }
   };
 
@@ -1273,6 +1295,21 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                     </p>
                   </div>
                 ) : null}
+
+                <div className="pt-3 border-t border-[#EFE7D7] space-y-2.5">
+                  <p className="text-xs font-semibold text-[#2C2620]">Export Family Data</p>
+                  <p className="text-xs leading-relaxed text-[#63584B]">
+                    Download your parent settings, child profiles, consent history, conversation summaries, safeguarding records, and retention audit history.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={exportingData}
+                    onClick={() => void handleExportData()}
+                    className="min-h-[44px] px-4 rounded-xl border border-[#DFD4C0] bg-[#FAF6EE] text-xs font-semibold text-[#5C5145] disabled:opacity-45"
+                  >
+                    {exportingData ? 'Preparing Export…' : 'Download My Family Data'}
+                  </button>
+                </div>
 
                 <div className="pt-3 border-t border-[#EFE7D7] space-y-2.5">
                   <p className="text-xs font-semibold text-[#8C3727]">Withdraw Parental Consent</p>
