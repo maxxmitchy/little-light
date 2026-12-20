@@ -288,7 +288,6 @@ export function useLiveVoiceSession({
 
         ws.onopen = () => {
           reconnectAttemptsRef.current = 0;
-          const now = new Date();
           ws.send(
             JSON.stringify({
               type: 'start',
@@ -296,8 +295,6 @@ export function useLiveVoiceSession({
               childId,
               storyId: storyId ?? null,
               contextHint,
-              clientHour: now.getHours(),
-              clientDayOfWeek: now.getDay(),
             }),
           );
         };
