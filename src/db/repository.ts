@@ -60,6 +60,7 @@ export async function updateParentSettings(
   parentId: number,
   updates: {
     displayName?: string;
+    timezone?: string;
     dataRetentionDays?: number;
     storeLongTermMemory?: boolean;
     pushNotificationsEnabled?: boolean;
@@ -69,6 +70,7 @@ export async function updateParentSettings(
   try {
     const patch: Record<string, unknown> = { updatedAt: new Date() };
     if (updates.displayName !== undefined) patch.displayName = updates.displayName;
+    if (updates.timezone !== undefined) patch.timezone = updates.timezone;
     if (updates.dataRetentionDays !== undefined) patch.dataRetentionDays = updates.dataRetentionDays;
     if (updates.storeLongTermMemory !== undefined) {
       patch.storeLongTermMemory = updates.storeLongTermMemory;
