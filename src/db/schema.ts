@@ -51,6 +51,16 @@ export const consentWithdrawals = pgTable('consent_withdrawals', {
   withdrawnAt: timestamp('withdrawn_at').defaultNow().notNull(),
 });
 
+export const accountDeletionRequests = pgTable('account_deletion_requests', {
+  id: serial('id').primaryKey(),
+  uidHash: text('uid_hash').notNull().unique(),
+  uid: text('uid').unique(),
+  parentId: integer('parent_id').references(() => parents.id, { onDelete: 'set null' }),
+  status: text('status').notNull().default('pending'),
+  requestedAt: timestamp('requested_at').defaultNow().notNull(),
+  completedAt: timestamp('completed_at'),
+});
+
 export const childProfiles = pgTable('child_profiles', {
   id: serial('id').primaryKey(),
   parentId: integer('parent_id')
