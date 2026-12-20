@@ -15,6 +15,8 @@ export const parents = pgTable('parents', {
   displayName: text('display_name').notNull().default(''),
   timezone: text('timezone').notNull().default('Africa/Lagos'),
   parentPinHash: text('parent_pin_hash'),
+  parentPinFailedAttempts: integer('parent_pin_failed_attempts').notNull().default(0),
+  parentPinLockedUntil: timestamp('parent_pin_locked_until'),
   dataRetentionDays: integer('data_retention_days').notNull().default(30),
   storeLongTermMemory: boolean('store_long_term_memory').notNull().default(false),
   pushNotificationsEnabled: boolean('push_notifications_enabled').notNull().default(false),
