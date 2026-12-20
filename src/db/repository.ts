@@ -150,7 +150,7 @@ export async function getLatestConsent(parentId: number) {
       .select()
       .from(consentRecords)
       .where(eq(consentRecords.parentId, parentId))
-      .orderBy(desc(consentRecords.acceptedAt))
+      .orderBy(desc(consentRecords.acceptedAt), desc(consentRecords.id))
       .limit(1);
     const latest = rows[0];
     if (!latest) return null;
