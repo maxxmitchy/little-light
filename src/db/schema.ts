@@ -13,6 +13,7 @@ export const parents = pgTable('parents', {
   uid: text('uid').notNull().unique(),
   email: text('email').notNull(),
   displayName: text('display_name').notNull().default(''),
+  timezone: text('timezone').notNull().default('Africa/Lagos'),
   parentPinHash: text('parent_pin_hash'),
   dataRetentionDays: integer('data_retention_days').notNull().default(30),
   storeLongTermMemory: boolean('store_long_term_memory').notNull().default(false),
