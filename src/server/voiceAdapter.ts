@@ -20,6 +20,7 @@ import { VISUAL_CARDS } from '../shared/curriculum.ts';
 import { conversationAIService, type ChildContext, type SessionMomentContext } from './aiService.ts';
 import { liveAi } from './geminiClients.ts';
 import { evaluateUtteranceSafeguarding } from './safeguarding.ts';
+import { getMomentInTimeZone } from './timezone.ts';
 
 export interface VoiceProviderAdapter {
   handleClientConnection(clientWs: WebSocket, req: IncomingMessage): void;
@@ -101,22 +102,6 @@ function chooseDefaultCardForMoment(
   }
   if (moment.hour >= 18) return 'bedtime_stars';
   return 'animal_friends';
-}
-
-function getMomentInTimeZone(timeZone: string): SessionMomentContext {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    weekday: 'short',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date());
-  const weekday = parts.find((part) => part.type === 'weekday')?.value;
-  const hour = Number(parts.find((part) => part.type === 'hour')?.value);
-  const dayOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekday || '');
-  if (dayOfWeek < 0 || !Number.isInteger(hour) || hour < 0 || hour > 23) {
-    throw new Error('Unable to determine the current family-local time.');
-  }
-  return { dayOfWeek, hour };
 }
 
 export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
