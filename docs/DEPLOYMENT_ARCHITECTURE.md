@@ -18,7 +18,7 @@ Use a single-region Google Cloud deployment initially:
 
 This keeps the app and primary database in one African region, avoids operating PostgreSQL on an unmanaged VM, supports the current Express/WebSocket architecture, and gives us a path to scale without rewriting the app.
 
-Johannesburg is the nearest listed Google Cloud region for this design; it is not a Nigerian data centre. Storing data in South Africa is still cross-border processing from Nigeria and must be assessed under the Nigeria Data Protection Act and the applicable transfer safeguards.
+Johannesburg is the nearest listed Google Cloud region for this design; it is not a Nigerian data centre. Storing data in South Africa is still cross-border processing from Nigeria. NDPA sections 41–43 require an appropriate transfer basis and safeguards; an African region is not automatically a domestic or adequate-transfer location.
 
 ## Options compared
 
@@ -33,9 +33,9 @@ Johannesburg is the nearest listed Google Cloud region for this design; it is no
 
 ### Cloud Run
 
-Cloud Run has request-based billing and a free tier that includes, at current published limits, 180,000 vCPU-seconds, 360,000 GiB-seconds, and 2 million requests per month. The free tier is shared across projects in a billing account and is subject to Google's pricing rules.
+Cloud Run's instance-based billing free tier currently includes 240,000 vCPU-seconds and 450,000 GiB-seconds per month at reference-region rates. The free tier is shared across projects in a billing account and pricing depends on the selected region.
 
-Little Light uses long-lived WebSocket sessions. A connected WebSocket is treated as an active request; CPU and memory are billed while the connection remains open. Therefore, voice-session minutes—not just API request count—will drive runtime cost. Cloud Run supports WebSockets, but connections are subject to the service request timeout (up to 60 minutes), and clients must handle reconnects.
+Little Light uses long-lived WebSocket sessions. An instance with an open WebSocket is considered active and billed using instance-based billing while the connection remains open. Therefore, voice-session minutes—not just API request count—will drive runtime cost. Cloud Run supports WebSockets, but connections are subject to the service request timeout (up to 60 minutes; default 5 minutes), and clients must handle reconnects.
 
 ### Cloud SQL
 
