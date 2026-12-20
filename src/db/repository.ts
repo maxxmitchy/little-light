@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { db, pool } from './index.ts';
 import {
   childProfiles,
@@ -355,6 +355,10 @@ export async function exportParentData(parentId: number) {
         .where(and(
           eq(safeguardingEvents.parentId, parentId),
           eq(safeguardingEvents.caregiverImplicated, false),
+          or(
+            eq(safeguardingEvents.severity, 'low'),
+            eq(safeguardingEvents.severity, 'medium'),
+          ),
         ))
         .orderBy(desc(safeguardingEvents.createdAt)),
       db.select().from(dataRetentionLogs)
@@ -791,6 +795,10 @@ export async function listSafeguardingEventsForParent(parentId: number) {
       .where(and(
         eq(safeguardingEvents.parentId, parentId),
         eq(safeguardingEvents.caregiverImplicated, false),
+        or(
+          eq(safeguardingEvents.severity, 'low'),
+          eq(safeguardingEvents.severity, 'medium'),
+        ),
       ))
       .orderBy(desc(safeguardingEvents.createdAt))
       .limit(30);
