@@ -27,7 +27,9 @@ function databasePoolConfig() {
   return {
     ...(connectionString ? { connectionString } : legacyConfig),
     ...(sslEnabled ? { ssl: { rejectUnauthorized: true } } : {}),
-    max: Math.min(20, Math.max(1, Number(process.env.DATABASE_POOL_MAX || 5))),
+    max: Number.isInteger(Number(process.env.DATABASE_POOL_MAX || 5)) && Number(process.env.DATABASE_POOL_MAX || 5) > 0
+      ? Math.min(20, Number(process.env.DATABASE_POOL_MAX || 5))
+      : 5,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
     keepAlive: true,
