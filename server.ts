@@ -13,6 +13,7 @@ import {
   exportParentData,
   deleteAllSessionsForParent,
   deleteChildProfile,
+  deleteAllChildProfilesForParent,
   deleteSingleSession,
   getLatestConsent,
   getOrCreateParent,
@@ -327,7 +328,8 @@ async function startServer() {
       }
       await logRetentionAction(parent.id, 'consent_withdrawn', 'Parental consent withdrawn; child sessions blocked.');
       const deletedSummaries = await deleteAllSessionsForParent(parent.id);
-      res.json({ withdrawn: true, deletedSummaries });
+      const deletedChildProfiles = await deleteAllChildProfilesForParent(parent.id);
+      res.json({ withdrawn: true, deletedSummaries, deletedChildProfiles });
     } catch (error) {
       console.error('[API] Consent withdrawal failed:', error);
       res.status(500).json({ error: 'Unable to complete consent withdrawal right now.' });
