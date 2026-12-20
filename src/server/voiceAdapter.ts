@@ -20,7 +20,7 @@ import { VISUAL_CARDS } from '../shared/curriculum.ts';
 import { conversationAIService, type ChildContext, type SessionMomentContext } from './aiService.ts';
 import { liveAi } from './geminiClients.ts';
 import { evaluateUtteranceSafeguarding } from './safeguarding.ts';
-import { getMomentInTimeZone } from './timezone.ts';
+import { getMomentInTimeZone, isWithinAllowedHours } from './timezone.ts';
 
 export interface VoiceProviderAdapter {
   handleClientConnection(clientWs: WebSocket, req: IncomingMessage): void;
@@ -451,12 +451,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             momentContext = getMomentInTimeZone('Africa/Lagos');
           }
           const hour = momentContext.hour;
-          const withinAllowedHours =
-            child.allowedStartHour <= child.allowedEndHour
-              ? hour >= child.allowedStartHour && hour < child.allowedEndHour
-              : hour >= child.allowedStartHour || hour < child.allowedEndHour;
-
-          if (!withinAllowedHours) {
+          if (!isWithinAllowedHours(hour, child.allowedStartHour, child.allowedEndHour)) {
             safeSend(clientWs, {
               type: 'error',
               code: 'OUTSIDE_ALLOWED_HOURS',
