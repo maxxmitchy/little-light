@@ -98,6 +98,7 @@ export const ChildConversationScreen: React.FC<ChildConversationScreenProps> = (
 
   // Parent Exit Gate state (prevents accidental taps by 2-6 year olds)
   const [showExitGate, setShowExitGate] = useState(false);
+  const [exitToHistory, setExitToHistory] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [verifyingPin, setVerifyingPin] = useState(false);
@@ -213,7 +214,7 @@ export const ChildConversationScreen: React.FC<ChildConversationScreenProps> = (
       const data = await res.json();
       if (data.valid) {
         if (isActive) endSession();
-        onExitToParent(false);
+        onExitToParent(exitToHistory);
       } else {
         setPinError('Incorrect 4-digit Parent PIN. Please try again.');
         setPinInput('');
@@ -246,6 +247,7 @@ export const ChildConversationScreen: React.FC<ChildConversationScreenProps> = (
           <button
             type="button"
             onClick={() => {
+              setExitToHistory(false);
               setPinError(null);
               setPinInput('');
               setShowExitGate(true);
@@ -396,7 +398,7 @@ export const ChildConversationScreen: React.FC<ChildConversationScreenProps> = (
             <>
               <button
                 type="button"
-                disabled={!isOnline}
+                disabled={!isOnline || !hasParentPin}
                 onClick={startSession}
                 className="group relative h-36 w-36 sm:h-40 sm:w-40 rounded-full bg-[#D98218] text-white shadow-[0_14px_34px_rgba(217,130,24,0.34)] hover:bg-[#C47212] active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150 flex flex-col items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#F5C563]"
               >
@@ -405,7 +407,9 @@ export const ChildConversationScreen: React.FC<ChildConversationScreenProps> = (
               </button>
 
               <p className="mt-3.5 text-xs text-[#7E7060] max-w-xs leading-relaxed">
-                Parents: Press once and hand the phone to {child.nickname}. Little Light gently sparks conversation even if {child.nickname} feels shy.
+                {!hasParentPin
+                  ? 'A parent must set a 4-digit Parent PIN before a child can start a conversation. Use the Parent button above to return to the dashboard and configure it.'
+                  : `Parents: Press once and hand the phone to ${child.nickname}. Little Light gently sparks conversation even if ${child.nickname} feels shy.`}
               </p>
 
               {/* Parent Pre-Handoff Moment Starter */}
@@ -532,7 +536,12 @@ export const ChildConversationScreen: React.FC<ChildConversationScreenProps> = (
                 </button>
                 <button
                   type="button"
-                  onClick={() => onExitToParent(true)}
+                  onClick={() => {
+                    setExitToHistory(true);
+                    setPinError(null);
+                    setPinInput('');
+                    setShowExitGate(true);
+                  }}
                   className="w-full min-h-[52px] rounded-2xl border border-[#DFD4C0] bg-[#FFFDF9] text-[#2C2620] font-semibold text-sm hover:bg-[#F3EBDC] transition-colors"
                 >
                   Parent Summary
