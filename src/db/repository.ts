@@ -516,6 +516,7 @@ export async function createConversationSession(
       .set({
         status: 'abandoned',
         endedAt: now,
+        durationSeconds: sql`LEAST(3600, GREATEST(${conversationSessions.durationSeconds}, EXTRACT(EPOCH FROM (${now} - ${conversationSessions.startedAt}))::integer))`,
         summaryText: 'Session closed after an unexpected service interruption.',
       })
       .where(and(
