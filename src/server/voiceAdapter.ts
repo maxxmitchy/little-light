@@ -151,13 +151,16 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
     let pendingOutputAudio: string[] = [];
     let pendingOutputTranscript = '';
     let safeguardingCheckPromise: Promise<void> = Promise.resolve();
+    let childAudioReceivedSinceTurn = false;
+    let currentTurnHadTranscript = false;
+    let assistantTurnInitiatedByServer = false;
+    let childInterruptedAssistant = false;
     let turnCount = 0;
     let lastCardShownId: string | null = null;
 
     const transcriptLines: Array<{ speaker: 'child' | 'assistant'; text: string }> = [];
     let inputTranscriptBuffer = '';
     let outputTranscriptBuffer = '';
-    let safeguardingCheckTimer: NodeJS.Timeout | null = null;
 
     const clearSilenceTimer = () => {
       if (silenceNudgeTimer) {
@@ -242,6 +245,7 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
 
         try {
           aiCurrentlySpeaking = true;
+          assistantTurnInitiatedByServer = true;
           liveSession.sendRealtimeInput({ text: nudgeInstruction });
         } catch (err) {
           console.error('[VoiceAdapter] Failed sending proactive nudge:', err);
@@ -322,10 +326,6 @@ Speak the following calm reassurance gently in your own warm voice, without aski
       if (consentCheckTimer) {
         clearInterval(consentCheckTimer);
         consentCheckTimer = null;
-      }
-      if (safeguardingCheckTimer) {
-        clearTimeout(safeguardingCheckTimer);
-        safeguardingCheckTimer = null;
       }
       if (inputTranscriptBuffer.trim()) {
         const remainingInput = inputTranscriptBuffer;
@@ -596,28 +596,25 @@ Speak the following calm reassurance gently in your own warm voice, without aski
 
                 if (content.interrupted) {
                   aiCurrentlySpeaking = false;
+                  childInterruptedAssistant = true;
+                  assistantTurnInitiatedByServer = false;
                   consecutiveSilenceNudges = 0;
                   clearSilenceTimer();
                   safeSend(clientWs, { type: 'interrupted' });
                 }
 
                 if (content.inputTranscription?.text) {
-                  // Child spoke! Reset silence nudge counters immediately
+                  // Evaluate the complete turn, not fragments that could split a disclosure phrase.
                   consecutiveSilenceNudges = 0;
                   clearSilenceTimer();
+                  currentTurnHadTranscript = true;
+                  assistantTurnInitiatedByServer = false;
+                  childInterruptedAssistant = false;
                   inputTranscriptBuffer += content.inputTranscription.text;
                   safeSend(clientWs, {
                     type: 'input_transcript',
                     text: content.inputTranscription.text,
                   });
-                  if (safeguardingCheckTimer) clearTimeout(safeguardingCheckTimer);
-                  safeguardingCheckTimer = setTimeout(() => {
-                    const chunk = inputTranscriptBuffer;
-                    inputTranscriptBuffer = '';
-                    if (chunk.trim()) {
-                      safeguardingCheckPromise = safeguardingCheckPromise.then(() => runSafeguardingFlush(chunk));
-                    }
-                  }, 1400);
                 }
 
                 if (content.outputTranscription?.text) {
@@ -635,16 +632,45 @@ Speak the following calm reassurance gently in your own warm voice, without aski
 
                 if (content.turnComplete) {
                   aiCurrentlySpeaking = false;
-                  if (safeguardingCheckTimer) {
-                    clearTimeout(safeguardingCheckTimer);
-                    safeguardingCheckTimer = null;
-                  }
                   if (inputTranscriptBuffer.trim()) {
-                    const chunk = inputTranscriptBuffer;
+                    const completeTurn = inputTranscriptBuffer;
                     inputTranscriptBuffer = '';
-                    safeguardingCheckPromise = safeguardingCheckPromise.then(() => runSafeguardingFlush(chunk));
+                    safeguardingCheckPromise = safeguardingCheckPromise.then(() => runSafeguardingFlush(completeTurn));
                   }
                   void safeguardingCheckPromise.then(async () => {
+                    const transcriptMissing =
+                      childAudioReceivedSinceTurn &&
+                      !currentTurnHadTranscript &&
+                      (!assistantTurnInitiatedByServer || childInterruptedAssistant);
+
+                    if (transcriptMissing && parentId && childId) {
+                      safeguardingFlagged = true;
+                      currentTurnSafeguardingFlagged = true;
+                      try {
+                        await createSafeguardingEvent(parentId, {
+                          childId,
+                          sessionId: dbSessionId,
+                          severity: 'critical',
+                          category: 'classifier_unavailable',
+                          triggerSummary: 'Voice input could not be transcribed; generated speech was withheld and the session was paused.',
+                          aiResponseAction: 'The child was reassured and directed to a trusted grown-up.',
+                          caregiverImplicated: false,
+                          escalationStatus: 'review_needed',
+                        });
+                      } catch (error) {
+                        console.error('[VoiceAdapter] Unable to persist missing-transcript safety event:', error);
+                      }
+                      safeSend(clientWs, {
+                        type: 'safeguarding_notice',
+                        caregiverImplicated: false,
+                        message: 'I could not clearly hear you, so let us pause. Please ask a trusted grown-up to sit with you.',
+                      });
+                      pendingOutputAudio = [];
+                      pendingOutputTranscript = '';
+                      await finalizeSession('safeguarding');
+                      return;
+                    }
+
                     if (!currentTurnSafeguardingFlagged && !finalized) {
                       for (const audio of pendingOutputAudio) {
                         safeSend(clientWs, { type: 'audio', audio });
@@ -662,12 +688,20 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                     pendingOutputAudio = [];
                     pendingOutputTranscript = '';
                     currentTurnSafeguardingFlagged = false;
+                    currentTurnHadTranscript = false;
+                    childAudioReceivedSinceTurn = false;
+                    assistantTurnInitiatedByServer = false;
+                    childInterruptedAssistant = false;
                     if (!finalized) scheduleProactiveSilenceNudge();
                   }).catch(async (error) => {
                     console.error('[VoiceAdapter] Safeguarding pipeline failed:', error);
                     pendingOutputAudio = [];
                     pendingOutputTranscript = '';
-                    safeSend(clientWs, { type: 'safeguarding_notice', caregiverImplicated: false, message: 'Let us pause our chat for now. Please find a trusted grown-up to sit with you. You have done nothing wrong.' });
+                    safeSend(clientWs, {
+                      type: 'safeguarding_notice',
+                      caregiverImplicated: false,
+                      message: 'Let us pause our chat for now. Please find a trusted grown-up to sit with you. You have done nothing wrong.',
+                    });
                     await finalizeSession('safeguarding');
                   });
                 }
@@ -711,6 +745,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
           }
 
           aiCurrentlySpeaking = true;
+          assistantTurnInitiatedByServer = true;
           liveSession.sendRealtimeInput({ text: openingPrompt });
 
           const maxMs = Math.max(1, child.maxSessionMinutes) * 60 * 1000;
@@ -738,6 +773,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
       }
 
       if (msg.type === 'audio' && liveSession && sessionReady) {
+        childAudioReceivedSinceTurn = true;
         try {
           liveSession.sendRealtimeInput({
             audio: {
@@ -758,6 +794,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
         if (card) {
           try {
             aiCurrentlySpeaking = true;
+            assistantTurnInitiatedByServer = true;
             liveSession.sendRealtimeInput({
               text: `[CHILD_TAPPED_PICTURE] ${childContext.nickname} just happily tapped the "${card.title}" picture on the screen (${card.caption})! React with warm delight right away and ask one playful, age-${childContext.age} question about something in that picture.`,
             });
@@ -798,6 +835,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
         }
         try {
           aiCurrentlySpeaking = true;
+          assistantTurnInitiatedByServer = true;
           liveSession.sendRealtimeInput({ text: picked.prompt });
         } catch (err) {
           console.error('[VoiceAdapter] Failed sending spark_topic cue:', err);
