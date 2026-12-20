@@ -166,7 +166,7 @@ const DISCOVERIES: DailyDiscovery[] = [
   },
 ];
 
-export function getDailyDiscovery(age: number, date = new Date()): DailyDiscovery {
+export function getDailyDiscovery(date = new Date()): DailyDiscovery {
   const dayOfYear = Math.floor(
     (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) -
       Date.UTC(date.getFullYear(), 0, 1)) / 86_400_000,
