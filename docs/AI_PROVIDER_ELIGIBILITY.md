@@ -33,9 +33,9 @@ The OpenAI data-controls documentation lists `/v1/realtime` as ZDR-eligible. Nig
 
 Before adopting OpenAI:
 1. Obtain written approval for ZDR for the exact API organization and project.
-2. Confirm Realtime is covered by the approved ZDR configuration and all selected models/features are eligible.
+2. Compare \`/v1/live/sessions\` and \`/v1/realtime\` against the desired duplex voice UX, selected models, ZDR eligibility, and regional processing.
 3. Confirm that the intended speech/audio pipeline and any moderation endpoints are also eligible.
-4. Use privacy-preserving stable safety identifiers for each child profile/session as recommended by the API docs.
+4. Use privacy-preserving stable safety identifiers for each child profile/session as recommended by the API docs, using a one-way hash rather than a child's name or email.
 5. Do not use stored conversations, hosted conversation state, files, or other endpoints that are not ZDR-eligible for child personal data.
 6. Obtain Nigerian privacy counsel review of cross-border processing, processor terms, retention, and any required transfer safeguards.
 7. Complete child-safety evaluations and independent safeguarding design review before pilot use.
@@ -81,10 +81,12 @@ Until a provider is approved:
 
 - Gemini API Additional Terms: https://ai.google.dev/gemini-api/terms
 - Google Cloud Service Specific Terms: https://cloud.google.com/terms/service-terms
-- OpenAI Services Agreement: https://openai.com/policies/services-agreement/
+- OpenAI Terms of Use: https://openai.com/policies/row-terms-of-use/
 - OpenAI under-18 API guidance: https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance
 - OpenAI data controls and ZDR eligibility: https://developers.openai.com/api/docs/guides/your-data
 - OpenAI Realtime API: https://developers.openai.com/api/docs/guides/realtime
+- OpenAI data residency and regional processing: https://developers.openai.com/api/docs/guides/data-residency
+- OpenAI under-18 API guidance: https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance
 - OpenAI supported countries: https://developers.openai.com/api/docs/supported-countries
 
 This is a technical and contractual screening, not legal advice. Obtain written provider confirmation and Nigerian legal review before processing real children's data.
