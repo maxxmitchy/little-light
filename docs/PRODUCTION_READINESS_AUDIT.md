@@ -57,7 +57,7 @@ Candidate architecture:
 - Frontend and API: one containerized Express/Vite application on Cloud Run or a comparable container service.
 - Database: managed PostgreSQL with automated backups and tested restoration.
 - Authentication: Firebase Authentication, with server-side ID-token verification.
-- AI: Gemini Developer API from the backend only; keep API keys out of browser bundles.
+- AI: a provider whose written terms permit child-directed applications; Gemini is development-only with synthetic data and must not process real child sessions.
 - Secrets: managed secret storage, not committed environment files.
 - Scheduled retention: a scheduled job/worker with durable locking and audit records.
 - Observability: structured logs, error reporting, uptime/readiness checks, and budget alerts.
