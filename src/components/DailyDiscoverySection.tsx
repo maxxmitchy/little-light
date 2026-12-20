@@ -17,6 +17,15 @@ const WEATHER = [
   { id: 'stormy', emoji: '⛈️', feeling: 'Angry', colour: 'bg-[#E9E2F4]', text: 'text-[#68517F]', description: 'Big stormy feelings' },
 ];
 
+const FEELINGS_STEP_LABELS = [
+  'Draw four weather pictures',
+  'Name each feeling',
+  'Choose a picture for yourself',
+  'Let your child choose — or pass',
+  'Ask what would help',
+  'Listen and say thank you',
+];
+
 const STEP_ART = ['🧺', '👀', '🤲', '🔎', '🎉', '💛'];
 const WeatherIllustration: React.FC<{ type: string }> = ({ type }) => {
   if (type === 'sunny') return (
@@ -127,7 +136,7 @@ export const DailyDiscoverySection: React.FC<DailyDiscoverySectionProps> = ({
                   <span className="text-3xl" aria-hidden="true">{isFeelingsWeather ? ['🌤️', '🙂', '🫶', '👆', '💬', '💛'][index] : STEP_ART[index % STEP_ART.length]}</span>
                   <span className="h-6 w-6 rounded-full bg-[#E7F0E5] text-[#47704F] text-xs font-bold flex items-center justify-center">{index + 1}</span>
                 </div>
-                <p className="mt-3 text-xs leading-relaxed text-[#4D5D4F]">{step}</p>
+                <p className="mt-3 text-xs leading-relaxed text-[#4D5D4F]">{isFeelingsWeather ? FEELINGS_STEP_LABELS[index] : step}</p>
               </article>
             ))}
           </div>
@@ -149,6 +158,12 @@ export const DailyDiscoverySection: React.FC<DailyDiscoverySectionProps> = ({
           </button>
           {showParentGuide && (
             <div className="border-t border-[#E8EFE5] p-4 space-y-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#47704F] mb-2">Full activity steps</p>
+                <ol className="list-decimal pl-5 space-y-1.5">
+                  {discovery.steps.map((step, index) => <li key={index} className="text-xs leading-relaxed text-[#4D5D4F]">{step}</li>)}
+                </ol>
+              </div>
               <p className="text-xs leading-relaxed text-[#4D5D4F]">{discovery.parentGuide}</p>
               <p className="text-xs leading-relaxed text-[#8A5B32] inline-flex items-start gap-2"><ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />{discovery.safetyNote}</p>
               <div className="rounded-xl bg-[#F5FAF4] p-3">
