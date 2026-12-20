@@ -5,6 +5,7 @@ import {
   childProfiles,
   consentRecords,
   consentWithdrawals,
+  accountDeletionRequests,
   conversationSessions,
   dataRetentionLogs,
   parents,
@@ -221,6 +222,76 @@ export async function recordParentalConsent(
     return rows[0];
   } catch (error) {
     handleDbError('recordParentalConsent', error);
+  }
+}
+
+export async function createAccountDeletionRequest(parentId: number, uid: string) {
+  try {
+    const uidHash = crypto.createHash('sha256').update(uid).digest('hex');
+    const rows = await db
+      .insert(accountDeletionRequests)
+      .values({ uidHash, uid, parentId, status: 'pending', requestedAt: new Date(), completedAt: null })
+      .onConflictDoUpdate({
+        target: accountDeletionRequests.uidHash,
+        set: { uid, parentId, status: 'pending', requestedAt: new Date(), completedAt: null },
+      })
+      .returning();
+    return rows[0];
+  } catch (error) {
+    handleDbError('createAccountDeletionRequest', error);
+  }
+}
+
+export async function cancelAccountDeletionRequest(uid: string): Promise<void> {
+  try {
+    const uidHash = crypto.createHash('sha256').update(uid).digest('hex');
+    await db.delete(accountDeletionRequests).where(and(
+      eq(accountDeletionRequests.uidHash, uidHash),
+      eq(accountDeletionRequests.status, 'pending'),
+    ));
+  } catch (error) {
+    handleDbError('cancelAccountDeletionRequest', error);
+  }
+}
+
+export async function completeAccountDeletionRequest(uid: string): Promise<boolean> {
+  try {
+    const uidHash = crypto.createHash('sha256').update(uid).digest('hex');
+    return await db.transaction(async (tx) => {
+      const rows = await tx
+        .select()
+        .from(accountDeletionRequests)
+        .where(eq(accountDeletionRequests.uidHash, uidHash))
+        .for('update')
+        .limit(1);
+      const request = rows[0];
+      if (!request || request.status !== 'pending') return false;
+
+      if (request.parentId !== null) {
+        await tx.delete(parents).where(eq(parents.id, request.parentId));
+      }
+      await tx.update(accountDeletionRequests).set({
+        uid: null,
+        parentId: null,
+        status: 'completed',
+        completedAt: new Date(),
+      }).where(eq(accountDeletionRequests.id, request.id));
+      return true;
+    });
+  } catch (error) {
+    handleDbError('completeAccountDeletionRequest', error);
+  }
+}
+
+export async function listPendingAccountDeletionRequests() {
+  try {
+    return await db
+      .select({ uid: accountDeletionRequests.uid })
+      .from(accountDeletionRequests)
+      .where(eq(accountDeletionRequests.status, 'pending'))
+      .limit(100);
+  } catch (error) {
+    handleDbError('listPendingAccountDeletionRequests', error);
   }
 }
 
