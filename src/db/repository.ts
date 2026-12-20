@@ -224,6 +224,84 @@ export async function recordParentalConsent(
   }
 }
 
+export async function exportParentData(parentId: number) {
+  try {
+    const parentRows = await db
+      .select({
+        id: parents.id,
+        uid: parents.uid,
+        email: parents.email,
+        displayName: parents.displayName,
+        timezone: parents.timezone,
+        dataRetentionDays: parents.dataRetentionDays,
+        storeLongTermMemory: parents.storeLongTermMemory,
+        pushNotificationsEnabled: parents.pushNotificationsEnabled,
+        createdAt: parents.createdAt,
+        updatedAt: parents.updatedAt,
+      })
+      .from(parents)
+      .where(eq(parents.id, parentId))
+      .limit(1);
+
+    const [consents, withdrawals, children, sessions, events, retentionLogs] = await Promise.all([
+      db.select().from(consentRecords).where(eq(consentRecords.parentId, parentId)).orderBy(desc(consentRecords.acceptedAt)),
+      db.select().from(consentWithdrawals).where(eq(consentWithdrawals.parentId, parentId)).orderBy(desc(consentWithdrawals.withdrawnAt)),
+      db.select().from(childProfiles).where(eq(childProfiles.parentId, parentId)).orderBy(childProfiles.createdAt),
+      db.select({
+        id: conversationSessions.id,
+        childId: conversationSessions.childId,
+        childNickname: childProfiles.nickname,
+        status: conversationSessions.status,
+        startedAt: conversationSessions.startedAt,
+        endedAt: conversationSessions.endedAt,
+        durationSeconds: conversationSessions.durationSeconds,
+        turnCount: conversationSessions.turnCount,
+        storyRequested: conversationSessions.storyRequested,
+        summaryText: conversationSessions.summaryText,
+        topicsExplored: conversationSessions.topicsExplored,
+        positiveThemes: conversationSessions.positiveThemes,
+        suggestedActivity: conversationSessions.suggestedActivity,
+        safeguardingFlagged: conversationSessions.safeguardingFlagged,
+        retentionExpiresAt: conversationSessions.retentionExpiresAt,
+      })
+        .from(conversationSessions)
+        .innerJoin(childProfiles, eq(conversationSessions.childId, childProfiles.id))
+        .where(eq(conversationSessions.parentId, parentId))
+        .orderBy(desc(conversationSessions.startedAt)),
+      db.select({
+        id: safeguardingEvents.id,
+        childId: safeguardingEvents.childId,
+        sessionId: safeguardingEvents.sessionId,
+        severity: safeguardingEvents.severity,
+        category: safeguardingEvents.category,
+        triggerSummary: safeguardingEvents.triggerSummary,
+        aiResponseAction: safeguardingEvents.aiResponseAction,
+        caregiverImplicated: safeguardingEvents.caregiverImplicated,
+        escalationStatus: safeguardingEvents.escalationStatus,
+        createdAt: safeguardingEvents.createdAt,
+      }).from(safeguardingEvents)
+        .where(eq(safeguardingEvents.parentId, parentId))
+        .orderBy(desc(safeguardingEvents.createdAt)),
+      db.select().from(dataRetentionLogs)
+        .where(eq(dataRetentionLogs.parentId, parentId))
+        .orderBy(desc(dataRetentionLogs.createdAt)),
+    ]);
+
+    return {
+      exportedAt: new Date().toISOString(),
+      parent: parentRows[0] ?? null,
+      consentRecords: consents,
+      consentWithdrawals: withdrawals,
+      childProfiles: children,
+      conversationSessions: sessions,
+      safeguardingEvents: events,
+      dataRetentionLogs: retentionLogs,
+    };
+  } catch (error) {
+    handleDbError('exportParentData', error);
+  }
+}
+
 export async function listChildrenForParent(parentId: number) {
   try {
     return await db
