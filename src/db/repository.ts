@@ -803,7 +803,7 @@ export async function listSafeguardingEventsForParent(parentId: number) {
       .orderBy(desc(safeguardingEvents.createdAt))
       .limit(30);
 
-    // Caregiver-implicated records are protected from the standard parent dashboard.
+    // High-risk and caregiver-implicated records are protected from the standard parent dashboard and data export.
   } catch (error) {
     handleDbError('listSafeguardingEventsForParent', error);
   }
