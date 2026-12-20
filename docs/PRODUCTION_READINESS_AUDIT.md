@@ -184,4 +184,4 @@ The following changes have been committed directly to the default branch after t
 - Guardian verification beyond a verified account email remains an open release gate. NDPA section 31 requires appropriate mechanisms to verify age and parental/guardian consent; an email check and self-declaration are not enough to claim that verification is complete. Nigerian privacy counsel review and safeguarding escalation procedures with named human owners also remain open.
 - The production provider must be approved contractually and technically before any real child data is processed.
 
-- A rolling 24-hour family voice-time cap (default 60 minutes, configurable up to 480) now limits aggregate usage across children; interrupted sessions are counted conservatively so reconnects cannot reset the budget.
+- A rolling 24-hour family voice-time cap (default 60 minutes, configurable up to 480) now limits aggregate usage across children. A separate 90-day usage ledger survives conversation-history purges and retention expiry; interrupted sessions are counted conservatively so reconnects cannot reset the budget.
