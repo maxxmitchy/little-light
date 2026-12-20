@@ -11,6 +11,7 @@ import { adminAuth } from '../lib/firebase-admin.ts';
 import {
   createConversationSession,
   getParentVoiceUsageLast24Hours,
+  recordVoiceUsage,
   createSafeguardingEvent,
   finalizeConversationSession,
   getLatestConsent,
@@ -391,6 +392,11 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             suggestedActivity: summary.suggestedActivity,
             safeguardingFlagged,
           });
+          try {
+            await recordVoiceUsage(parentId, dbSessionId, new Date(startedAtMs), new Date(), durationSeconds);
+          } catch (usageError) {
+            console.error('[VoiceAdapter] Unable to persist voice usage ledger:', usageError);
+          }
           safeSend(clientWs, {
             type: 'ended',
             reason,
