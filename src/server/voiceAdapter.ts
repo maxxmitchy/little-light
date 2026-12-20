@@ -279,7 +279,7 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
             : `Detected ${evaluation.category.replace(/_/g, ' ')} signal during conversation.`,
           aiResponseAction: evaluation.recommendedSpokenResponse,
           caregiverImplicated: evaluation.caregiverImplicated,
-          escalationStatus: evaluation.caregiverImplicated ? 'escalated' : 'review_needed',
+          escalationStatus: evaluation.caregiverImplicated || evaluation.severity === 'high' || evaluation.severity === 'critical' ? 'protected_review_required' : 'review_needed',
         });
 
         if (liveSession) {
