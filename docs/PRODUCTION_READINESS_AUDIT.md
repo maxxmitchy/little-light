@@ -181,5 +181,5 @@ The following changes have been committed directly to the default branch after t
 - No GitHub Actions run or commit status was returned during this review; the new workflow has not been confirmed green.
 - No local dependency installation, typecheck, test run, production build, migration execution, database backup/restore, or deployment smoke test has been performed.
 - Voice moderation still requires provider-specific real-time event-ordering tests on real devices; a source review cannot prove that every audio/transcript timing edge case is safe.
-- Guardian verification beyond a verified account email, Nigerian privacy counsel review, and safeguarding escalation procedures with named human owners remain open release gates.
+- Guardian verification beyond a verified account email remains an open release gate. NDPA section 31 requires appropriate mechanisms to verify age and parental/guardian consent; an email check and self-declaration are not enough to claim that verification is complete. Nigerian privacy counsel review and safeguarding escalation procedures with named human owners also remain open.
 - The production provider must be approved contractually and technically before any real child data is processed.
