@@ -23,13 +23,22 @@ async function runMaintenance(): Promise<void> {
       );
     }
 
+    const abandonedSessions = await client.query(
+      `UPDATE conversation_sessions
+       SET status = 'abandoned',
+           ended_at = NOW(),
+           summary_text = 'Session ended after an unexpected service interruption.'
+       WHERE status = 'active'
+         AND started_at < NOW() - INTERVAL '2 hours'`,
+    );
+
     const expiredRateBuckets = await client.query(
       'DELETE FROM api_rate_limits WHERE expires_at < NOW()',
     );
 
     await client.query('COMMIT');
     console.log(
-      `[Maintenance] Deleted ${expiredSessions.rowCount ?? 0} expired summaries and ${expiredRateBuckets.rowCount ?? 0} expired rate-limit buckets.`,
+      `[Maintenance] Deleted ${expiredSessions.rowCount ?? 0} expired summaries, closed ${abandonedSessions.rowCount ?? 0} stale sessions, and deleted ${expiredRateBuckets.rowCount ?? 0} expired rate-limit buckets.`,
     );
   } catch (error) {
     await client.query('ROLLBACK');
