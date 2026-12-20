@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Compass, Sparkles } from 'lucide-react';
-import { listCurriculumPillars, type CurriculumPillar } from '../shared/curriculumMap.ts';
+import { listCurriculumPillars } from '../shared/curriculumMap.ts';
 import type { AgeBand } from '../shared/types.ts';
 
 interface CurriculumMapSectionProps {
