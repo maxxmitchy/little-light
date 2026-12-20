@@ -1,0 +1,463 @@
+import crypto from 'crypto';
+import { and, desc, eq } from 'drizzle-orm';
+import { db } from './index.ts';
+import {
+  childProfiles,
+  consentRecords,
+  conversationSessions,
+  dataRetentionLogs,
+  parents,
+  safeguardingEvents,
+} from './schema.ts';
+
+function handleDbError(context: string, error: unknown): never {
+  console.error(`[DB] ${context}:`, error);
+  throw new Error('Unable to complete your request right now. Please try again shortly.', {
+    cause: error,
+  });
+}
+
+export function hashPin(pin: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(pin, salt, 32).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPin(pin: string, storedHash: string | null): boolean {
+  if (!storedHash) return true;
+  const [salt, expectedHex] = storedHash.split(':');
+  if (!salt || !expectedHex) return false;
+  const derived = crypto.scryptSync(pin, salt, 32);
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+export async function getOrCreateParent(uid: string, email: string, displayName = '') {
+  try {
+    const result = await db
+      .insert(parents)
+      .values({
+        uid,
+        email,
+        displayName,
+      })
+      .onConflictDoUpdate({
+        target: parents.uid,
+        set: {
+          email,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return result[0];
+  } catch (error) {
+    handleDbError('getOrCreateParent', error);
+  }
+}
+
+export async function updateParentSettings(
+  parentId: number,
+  updates: {
+    displayName?: string;
+    dataRetentionDays?: number;
+    storeLongTermMemory?: boolean;
+    pushNotificationsEnabled?: boolean;
+    parentPin?: string | null;
+  },
+) {
+  try {
+    const patch: Record<string, unknown> = { updatedAt: new Date() };
+    if (updates.displayName !== undefined) patch.displayName = updates.displayName;
+    if (updates.dataRetentionDays !== undefined) patch.dataRetentionDays = updates.dataRetentionDays;
+    if (updates.storeLongTermMemory !== undefined) {
+      patch.storeLongTermMemory = updates.storeLongTermMemory;
+    }
+    if (updates.pushNotificationsEnabled !== undefined) {
+      patch.pushNotificationsEnabled = updates.pushNotificationsEnabled;
+    }
+    if (updates.parentPin !== undefined) {
+      patch.parentPinHash = updates.parentPin ? hashPin(updates.parentPin) : null;
+    }
+
+    const result = await db
+      .update(parents)
+      .set(patch)
+      .where(eq(parents.id, parentId))
+      .returning();
+    return result[0];
+  } catch (error) {
+    handleDbError('updateParentSettings', error);
+  }
+}
+
+export async function getLatestConsent(parentId: number) {
+  try {
+    const rows = await db
+      .select()
+      .from(consentRecords)
+      .where(eq(consentRecords.parentId, parentId))
+      .orderBy(desc(consentRecords.acceptedAt))
+      .limit(1);
+    return rows[0] ?? null;
+  } catch (error) {
+    handleDbError('getLatestConsent', error);
+  }
+}
+
+export async function recordParentalConsent(
+  parentId: number,
+  input: {
+    parentFullName: string;
+    acceptedAudioProcessing: boolean;
+    acceptedSafeguardingPolicy: boolean;
+    acceptedNoRawAudioStorage: boolean;
+    acceptedAgeVerification: boolean;
+    acceptedProactiveEngagement: boolean;
+  },
+) {
+  try {
+    const rows = await db
+      .insert(consentRecords)
+      .values({
+        parentId,
+        consentVersion: '1.1',
+        ...input,
+      })
+      .returning();
+    await logRetentionAction(parentId, 'consent_recorded', `Verifiable parental consent signed by ${input.parentFullName}`);
+    return rows[0];
+  } catch (error) {
+    handleDbError('recordParentalConsent', error);
+  }
+}
+
+export async function listChildrenForParent(parentId: number) {
+  try {
+    return await db
+      .select()
+      .from(childProfiles)
+      .where(eq(childProfiles.parentId, parentId))
+      .orderBy(childProfiles.createdAt);
+  } catch (error) {
+    handleDbError('listChildrenForParent', error);
+  }
+}
+
+export async function getOwnedChild(parentId: number, childId: number) {
+  try {
+    const rows = await db
+      .select()
+      .from(childProfiles)
+      .where(and(eq(childProfiles.id, childId), eq(childProfiles.parentId, parentId)))
+      .limit(1);
+    return rows[0] ?? null;
+  } catch (error) {
+    handleDbError('getOwnedChild', error);
+  }
+}
+
+export async function createChildProfile(
+  parentId: number,
+  input: {
+    nickname: string;
+    age: number;
+    preferredLanguage: string;
+    voiceName: string;
+    maxSessionMinutes: number;
+    allowedStartHour: number;
+    allowedEndHour: number;
+    learningFocus: string;
+    parentApprovedMemory: string;
+    enableProactiveNudges: boolean;
+    enableVisualCards: boolean;
+    enableSchoolCheckIns: boolean;
+    enableSundayChurch: boolean;
+    currentSchoolTopics: string;
+    avatarAccent: string;
+  },
+) {
+  try {
+    const rows = await db
+      .insert(childProfiles)
+      .values({
+        parentId,
+        ...input,
+      })
+      .returning();
+    return rows[0];
+  } catch (error) {
+    handleDbError('createChildProfile', error);
+  }
+}
+
+export async function updateChildProfile(
+  parentId: number,
+  childId: number,
+  updates: Partial<{
+    nickname: string;
+    age: number;
+    preferredLanguage: string;
+    voiceName: string;
+    maxSessionMinutes: number;
+    allowedStartHour: number;
+    allowedEndHour: number;
+    learningFocus: string;
+    parentApprovedMemory: string;
+    enableProactiveNudges: boolean;
+    enableVisualCards: boolean;
+    enableSchoolCheckIns: boolean;
+    enableSundayChurch: boolean;
+    currentSchoolTopics: string;
+    avatarAccent: string;
+  }>,
+) {
+  try {
+    const rows = await db
+      .update(childProfiles)
+      .set(updates)
+      .where(and(eq(childProfiles.id, childId), eq(childProfiles.parentId, parentId)))
+      .returning();
+    return rows[0] ?? null;
+  } catch (error) {
+    handleDbError('updateChildProfile', error);
+  }
+}
+
+export async function deleteChildProfile(parentId: number, childId: number) {
+  try {
+    const child = await getOwnedChild(parentId, childId);
+    if (!child) return false;
+    await db
+      .delete(childProfiles)
+      .where(and(eq(childProfiles.id, childId), eq(childProfiles.parentId, parentId)));
+    await logRetentionAction(parentId, 'child_deleted', `Deleted child profile "${child.nickname}" and associated conversation summaries.`);
+    return true;
+  } catch (error) {
+    handleDbError('deleteChildProfile', error);
+  }
+}
+
+export async function createConversationSession(
+  parentId: number,
+  childId: number,
+  retentionDays: number,
+  storyRequested?: string | null,
+) {
+  try {
+    const expiresAt = new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000);
+    const rows = await db
+      .insert(conversationSessions)
+      .values({
+        parentId,
+        childId,
+        status: 'active',
+        storyRequested: storyRequested ?? null,
+        retentionExpiresAt: expiresAt,
+      })
+      .returning();
+    return rows[0];
+  } catch (error) {
+    handleDbError('createConversationSession', error);
+  }
+}
+
+export async function finalizeConversationSession(
+  parentId: number,
+  sessionId: number,
+  data: {
+    status?: string;
+    durationSeconds: number;
+    turnCount: number;
+    summaryText: string;
+    topicsExplored: string;
+    positiveThemes: string;
+    suggestedActivity: string;
+    safeguardingFlagged?: boolean;
+  },
+) {
+  try {
+    const rows = await db
+      .update(conversationSessions)
+      .set({
+        status: data.status ?? 'ended',
+        endedAt: new Date(),
+        durationSeconds: Math.max(0, Math.round(data.durationSeconds)),
+        turnCount: Math.max(0, Math.round(data.turnCount)),
+        summaryText: data.summaryText,
+        topicsExplored: data.topicsExplored,
+        positiveThemes: data.positiveThemes,
+        suggestedActivity: data.suggestedActivity,
+        safeguardingFlagged: data.safeguardingFlagged ?? false,
+      })
+      .where(and(eq(conversationSessions.id, sessionId), eq(conversationSessions.parentId, parentId)))
+      .returning();
+    return rows[0] ?? null;
+  } catch (error) {
+    handleDbError('finalizeConversationSession', error);
+  }
+}
+
+export async function listSessionsForParent(parentId: number) {
+  try {
+    const rows = await db
+      .select({
+        id: conversationSessions.id,
+        parentId: conversationSessions.parentId,
+        childId: conversationSessions.childId,
+        childNickname: childProfiles.nickname,
+        status: conversationSessions.status,
+        startedAt: conversationSessions.startedAt,
+        endedAt: conversationSessions.endedAt,
+        durationSeconds: conversationSessions.durationSeconds,
+        turnCount: conversationSessions.turnCount,
+        storyRequested: conversationSessions.storyRequested,
+        summaryText: conversationSessions.summaryText,
+        topicsExplored: conversationSessions.topicsExplored,
+        positiveThemes: conversationSessions.positiveThemes,
+        suggestedActivity: conversationSessions.suggestedActivity,
+        safeguardingFlagged: conversationSessions.safeguardingFlagged,
+        retentionExpiresAt: conversationSessions.retentionExpiresAt,
+      })
+      .from(conversationSessions)
+      .innerJoin(childProfiles, eq(conversationSessions.childId, childProfiles.id))
+      .where(eq(conversationSessions.parentId, parentId))
+      .orderBy(desc(conversationSessions.startedAt))
+      .limit(50);
+    return rows;
+  } catch (error) {
+    handleDbError('listSessionsForParent', error);
+  }
+}
+
+export async function deleteSingleSession(parentId: number, sessionId: number) {
+  try {
+    const deleted = await db
+      .delete(conversationSessions)
+      .where(and(eq(conversationSessions.id, sessionId), eq(conversationSessions.parentId, parentId)))
+      .returning();
+    if (deleted.length > 0) {
+      await logRetentionAction(parentId, 'session_deleted', `Deleted conversation session #${sessionId}.`);
+      return true;
+    }
+    return false;
+  } catch (error) {
+    handleDbError('deleteSingleSession', error);
+  }
+}
+
+export async function deleteAllSessionsForParent(parentId: number, childId?: number) {
+  try {
+    const condition = childId
+      ? and(eq(conversationSessions.parentId, parentId), eq(conversationSessions.childId, childId))
+      : eq(conversationSessions.parentId, parentId);
+    const deleted = await db.delete(conversationSessions).where(condition).returning();
+    await logRetentionAction(
+      parentId,
+      'history_purged',
+      childId
+        ? `Deleted ${deleted.length} conversation summaries for child profile #${childId}.`
+        : `Deleted all ${deleted.length} conversation summaries for parent account.`,
+    );
+    return deleted.length;
+  } catch (error) {
+    handleDbError('deleteAllSessionsForParent', error);
+  }
+}
+
+export async function createSafeguardingEvent(
+  parentId: number,
+  input: {
+    childId?: number | null;
+    sessionId?: number | null;
+    severity: string;
+    category: string;
+    triggerSummary: string;
+    aiResponseAction: string;
+    caregiverImplicated: boolean;
+    escalationStatus: string;
+  },
+) {
+  try {
+    const rows = await db
+      .insert(safeguardingEvents)
+      .values({
+        parentId,
+        childId: input.childId ?? null,
+        sessionId: input.sessionId ?? null,
+        severity: input.severity,
+        category: input.category,
+        triggerSummary: input.triggerSummary,
+        aiResponseAction: input.aiResponseAction,
+        caregiverImplicated: input.caregiverImplicated,
+        escalationStatus: input.escalationStatus,
+      })
+      .returning();
+    return rows[0];
+  } catch (error) {
+    handleDbError('createSafeguardingEvent', error);
+  }
+}
+
+export async function listSafeguardingEventsForParent(parentId: number) {
+  try {
+    const rows = await db
+      .select({
+        id: safeguardingEvents.id,
+        childId: safeguardingEvents.childId,
+        childNickname: childProfiles.nickname,
+        sessionId: safeguardingEvents.sessionId,
+        severity: safeguardingEvents.severity,
+        category: safeguardingEvents.category,
+        triggerSummary: safeguardingEvents.triggerSummary,
+        aiResponseAction: safeguardingEvents.aiResponseAction,
+        caregiverImplicated: safeguardingEvents.caregiverImplicated,
+        escalationStatus: safeguardingEvents.escalationStatus,
+        createdAt: safeguardingEvents.createdAt,
+      })
+      .from(safeguardingEvents)
+      .leftJoin(childProfiles, eq(safeguardingEvents.childId, childProfiles.id))
+      .where(eq(safeguardingEvents.parentId, parentId))
+      .orderBy(desc(safeguardingEvents.createdAt))
+      .limit(30);
+
+    // Crucial safeguarding rule (Section 11): when a caregiver may be implicated,
+    // never expose raw child disclosure wording in the caregiver-visible dashboard.
+    return rows.map((row) =>
+      row.caregiverImplicated
+        ? {
+            ...row,
+            triggerSummary:
+              'Safeguarding protocol activated with protected escalation handling. Raw details are withheld to protect child safety.',
+          }
+        : row,
+    );
+  } catch (error) {
+    handleDbError('listSafeguardingEventsForParent', error);
+  }
+}
+
+export async function logRetentionAction(parentId: number, action: string, targetDescription: string) {
+  try {
+    await db.insert(dataRetentionLogs).values({
+      parentId,
+      action,
+      targetDescription,
+    });
+  } catch (error) {
+    console.error('[DB] logRetentionAction failed:', error);
+  }
+}
+
+export async function listRetentionLogsForParent(parentId: number) {
+  try {
+    return await db
+      .select()
+      .from(dataRetentionLogs)
+      .where(eq(dataRetentionLogs.parentId, parentId))
+      .orderBy(desc(dataRetentionLogs.createdAt))
+      .limit(20);
+  } catch (error) {
+    handleDbError('listRetentionLogsForParent', error);
+  }
+}

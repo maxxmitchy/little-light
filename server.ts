@@ -1,0 +1,466 @@
+import 'dotenv/config';
+import http from 'http';
+import path from 'path';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { WebSocketServer } from 'ws';
+import { z } from 'zod';
+import {
+  createChildProfile,
+  createSafeguardingEvent,
+  deleteAllSessionsForParent,
+  deleteChildProfile,
+  deleteSingleSession,
+  getLatestConsent,
+  getOrCreateParent,
+  getOwnedChild,
+  listChildrenForParent,
+  listRetentionLogsForParent,
+  listSafeguardingEventsForParent,
+  listSessionsForParent,
+  recordParentalConsent,
+  updateChildProfile,
+  updateParentSettings,
+  verifyPin,
+} from './src/db/repository.ts';
+import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
+import { conversationAIService } from './src/server/aiService.ts';
+import { evaluateUtteranceSafeguarding } from './src/server/safeguarding.ts';
+import { voiceProviderAdapter } from './src/server/voiceAdapter.ts';
+import {
+  BIBLICAL_STORIES,
+  CHARACTER_MODULES,
+  LANGUAGE_OPTIONS,
+  SAFEGUARDING_POLICY_PRINCIPLES,
+  VISUAL_CARDS,
+  VOICE_OPTIONS,
+} from './src/shared/curriculum.ts';
+
+const PORT = Number(process.env.PORT || 3000);
+const isProduction = process.env.NODE_ENV === 'production';
+
+// Lightweight in-memory sliding-window rate limiter per client key
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+function rateLimit(maxPerMinute: number) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const key = `${req.ip || 'unknown'}:${req.path}`;
+    const now = Date.now();
+    const bucket = rateBuckets.get(key);
+    if (!bucket || now > bucket.resetAt) {
+      rateBuckets.set(key, { count: 1, resetAt: now + 60_000 });
+      next();
+      return;
+    }
+    bucket.count += 1;
+    if (bucket.count > maxPerMinute) {
+      res.status(429).json({ error: 'Too many requests. Please pause a moment and try again.' });
+      return;
+    }
+    next();
+  };
+}
+
+const consentSchema = z.object({
+  parentFullName: z.string().trim().min(2).max(120),
+  acceptedAudioProcessing: z.literal(true),
+  acceptedSafeguardingPolicy: z.literal(true),
+  acceptedNoRawAudioStorage: z.literal(true),
+  acceptedAgeVerification: z.literal(true),
+  acceptedProactiveEngagement: z.boolean().default(true),
+});
+
+const childSchema = z.object({
+  nickname: z.string().trim().min(1).max(40),
+  age: z.number().int().min(2).max(6),
+  preferredLanguage: z.string().trim().min(2).max(16).default('en-GB'),
+  voiceName: z.string().trim().min(2).max(40).default('Zephyr'),
+  maxSessionMinutes: z.number().int().min(3).max(45).default(15),
+  allowedStartHour: z.number().int().min(0).max(23).default(7),
+  allowedEndHour: z.number().int().min(1).max(23).default(20),
+  learningFocus: z.string().max(400).default('kindness,honesty,gratitude'),
+  parentApprovedMemory: z.string().max(300).default(''),
+  enableProactiveNudges: z.boolean().default(true),
+  enableVisualCards: z.boolean().default(true),
+  enableSchoolCheckIns: z.boolean().default(true),
+  enableSundayChurch: z.boolean().default(true),
+  currentSchoolTopics: z.string().max(300).default(''),
+  avatarAccent: z.enum(['amber', 'sky', 'sage', 'ochre']).default('amber'),
+});
+
+const parentSettingsSchema = z.object({
+  displayName: z.string().trim().max(80).optional(),
+  dataRetentionDays: z.number().int().min(1).max(365).optional(),
+  storeLongTermMemory: z.boolean().optional(),
+  pushNotificationsEnabled: z.boolean().optional(),
+  parentPin: z
+    .string()
+    .regex(/^\d{4}$/)
+    .nullable()
+    .optional(),
+});
+
+async function startServer() {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '1mb' }));
+
+  // Basic security headers compatible with AI Studio iframe & PWA
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  // Public health check & static curriculum/library API (for PWA and future native apps)
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', service: 'little-light-api' });
+  });
+
+  app.get('/api/library', (_req, res) => {
+    res.json({
+      stories: BIBLICAL_STORIES,
+      modules: CHARACTER_MODULES,
+      voices: VOICE_OPTIONS,
+      languages: LANGUAGE_OPTIONS,
+      visualCards: VISUAL_CARDS,
+      safeguardingPolicy: SAFEGUARDING_POLICY_PRINCIPLES,
+    });
+  });
+
+  // Authenticated Parent Bootstrap
+  app.get('/api/bootstrap', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const parent = await getOrCreateParent(
+        req.user!.uid,
+        req.user!.email ?? '',
+        req.user!.name ?? '',
+      );
+      const [consent, children, sessions, safeguardingEvents, retentionLogs] = await Promise.all([
+        getLatestConsent(parent.id),
+        listChildrenForParent(parent.id),
+        listSessionsForParent(parent.id),
+        listSafeguardingEventsForParent(parent.id),
+        listRetentionLogsForParent(parent.id),
+      ]);
+
+      const totalSeconds = sessions.reduce((acc, s) => acc + (s.durationSeconds || 0), 0);
+      const themeCounts = new Map<string, number>();
+      const recentTopicsSet = new Set<string>();
+      const suggestedActivities: Array<{ childNickname: string; activity: string; date: string }> = [];
+
+      for (const s of sessions) {
+        if (s.positiveThemes) {
+          for (const theme of s.positiveThemes.split(',').map((t) => t.trim()).filter(Boolean)) {
+            themeCounts.set(theme, (themeCounts.get(theme) || 0) + 1);
+          }
+        }
+        if (s.topicsExplored) {
+          for (const topic of s.topicsExplored.split(',').map((t) => t.trim()).filter(Boolean)) {
+            if (recentTopicsSet.size < 8) recentTopicsSet.add(topic);
+          }
+        }
+        if (s.suggestedActivity && suggestedActivities.length < 4) {
+          suggestedActivities.push({
+            childNickname: s.childNickname || 'Your child',
+            activity: s.suggestedActivity,
+            date: s.startedAt.toISOString(),
+          });
+        }
+      }
+
+      const topThemes = [...themeCounts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([theme]) => theme);
+
+      res.json({
+        parent: {
+          id: parent.id,
+          uid: parent.uid,
+          email: parent.email,
+          displayName: parent.displayName,
+          hasParentPin: Boolean(parent.parentPinHash),
+          dataRetentionDays: parent.dataRetentionDays,
+          storeLongTermMemory: parent.storeLongTermMemory,
+          pushNotificationsEnabled: parent.pushNotificationsEnabled,
+          createdAt: parent.createdAt,
+        },
+        consent,
+        children,
+        sessions,
+        safeguardingEvents,
+        retentionLogs,
+        overview: {
+          totalSessions: sessions.length,
+          totalMinutes: Math.round(totalSeconds / 60),
+          topThemes,
+          recentTopics: [...recentTopicsSet],
+          suggestedActivities,
+        },
+      });
+    } catch (error) {
+      console.error('[API] /api/bootstrap error:', error);
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to load your family account.',
+      });
+    }
+  });
+
+  // Verifiable Parental Consent
+  app.post('/api/consent', requireAuth, rateLimit(20), async (req: AuthRequest, res) => {
+    const parsed = consentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'All parental consent confirmations and your full name are required.' });
+      return;
+    }
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const record = await recordParentalConsent(parent.id, parsed.data);
+      res.status(201).json({ consent: record });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to save consent record.',
+      });
+    }
+  });
+
+  // Parent Account & Privacy Settings
+  app.patch('/api/parent/settings', requireAuth, rateLimit(30), async (req: AuthRequest, res) => {
+    const parsed = parentSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid settings values provided.' });
+      return;
+    }
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const updated = await updateParentSettings(parent.id, parsed.data);
+      res.json({
+        parent: {
+          id: updated.id,
+          uid: updated.uid,
+          email: updated.email,
+          displayName: updated.displayName,
+          hasParentPin: Boolean(updated.parentPinHash),
+          dataRetentionDays: updated.dataRetentionDays,
+          storeLongTermMemory: updated.storeLongTermMemory,
+          pushNotificationsEnabled: updated.pushNotificationsEnabled,
+          createdAt: updated.createdAt,
+        },
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to update settings.',
+      });
+    }
+  });
+
+  // Verify Parent Gate PIN (for exiting Child Mode safely)
+  app.post('/api/parent/verify-pin', requireAuth, rateLimit(20), async (req: AuthRequest, res) => {
+    const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const valid = verifyPin(pin, parent.parentPinHash);
+      res.json({ valid });
+    } catch (error) {
+      res.status(500).json({ error: 'Unable to verify PIN.' });
+    }
+  });
+
+  // Child Profiles CRUD
+  app.post('/api/children', requireAuth, rateLimit(20), async (req: AuthRequest, res) => {
+    const parsed = childSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Please provide a valid nickname and age between 2 and 6.' });
+      return;
+    }
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const child = await createChildProfile(parent.id, parsed.data);
+      res.status(201).json({ child });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to create child profile.',
+      });
+    }
+  });
+
+  app.patch('/api/children/:id', requireAuth, rateLimit(30), async (req: AuthRequest, res) => {
+    const childId = Number(req.params.id);
+    if (!Number.isInteger(childId) || childId <= 0) {
+      res.status(400).json({ error: 'Invalid child profile ID.' });
+      return;
+    }
+    const parsed = childSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid child profile update fields.' });
+      return;
+    }
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const updated = await updateChildProfile(parent.id, childId, parsed.data);
+      if (!updated) {
+        res.status(404).json({ error: 'Child profile not found.' });
+        return;
+      }
+      res.json({ child: updated });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to update child profile.',
+      });
+    }
+  });
+
+  app.delete('/api/children/:id', requireAuth, rateLimit(15), async (req: AuthRequest, res) => {
+    const childId = Number(req.params.id);
+    if (!Number.isInteger(childId) || childId <= 0) {
+      res.status(400).json({ error: 'Invalid child profile ID.' });
+      return;
+    }
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const removed = await deleteChildProfile(parent.id, childId);
+      if (!removed) {
+        res.status(404).json({ error: 'Child profile not found.' });
+        return;
+      }
+      res.json({ deleted: true });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to delete child profile.',
+      });
+    }
+  });
+
+  // Conversation Session Deletion & Retention Controls
+  app.delete('/api/sessions/:id', requireAuth, rateLimit(30), async (req: AuthRequest, res) => {
+    const sessionId = Number(req.params.id);
+    if (!Number.isInteger(sessionId) || sessionId <= 0) {
+      res.status(400).json({ error: 'Invalid session ID.' });
+      return;
+    }
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const deleted = await deleteSingleSession(parent.id, sessionId);
+      if (!deleted) {
+        res.status(404).json({ error: 'Conversation session not found.' });
+        return;
+      }
+      res.json({ deleted: true });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to delete session.',
+      });
+    }
+  });
+
+  app.post('/api/sessions/purge', requireAuth, rateLimit(10), async (req: AuthRequest, res) => {
+    const childId = req.body?.childId ? Number(req.body.childId) : undefined;
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      if (childId !== undefined) {
+        const owned = await getOwnedChild(parent.id, childId);
+        if (!owned) {
+          res.status(404).json({ error: 'Child profile not found.' });
+          return;
+        }
+      }
+      const deletedCount = await deleteAllSessionsForParent(parent.id, childId);
+      res.json({ deletedCount });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to purge history.',
+      });
+    }
+  });
+
+  // Live Voice Preview (Gemini 3.8 Flash Lite TTS)
+  app.post('/api/voices/preview', requireAuth, rateLimit(15), async (req: AuthRequest, res) => {
+    const voiceName = typeof req.body?.voiceName === 'string' ? req.body.voiceName : 'Zephyr';
+    try {
+      const audioBase64 = await conversationAIService.generateVoiceSample(voiceName);
+      res.json({ audioBase64, mimeType: 'audio/wav' });
+    } catch (error) {
+      console.error('[API] /api/voices/preview error:', error);
+      res.status(500).json({ error: 'Unable to generate voice sample right now.' });
+    }
+  });
+
+  // Independent Safeguarding Verification Endpoint (Parent Dashboard test tool)
+  app.post('/api/safeguarding/test', requireAuth, rateLimit(20), async (req: AuthRequest, res) => {
+    const utterance = typeof req.body?.utterance === 'string' ? req.body.utterance.trim() : '';
+    const age = Number(req.body?.age) || 4;
+    const logEvent = Boolean(req.body?.logEvent);
+
+    if (!utterance || utterance.length > 500) {
+      res.status(400).json({ error: 'Please provide a short test phrase (under 500 characters).' });
+      return;
+    }
+
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const result = await evaluateUtteranceSafeguarding(utterance, Math.min(6, Math.max(2, age)));
+
+      if (logEvent && result.flagged) {
+        await createSafeguardingEvent(parent.id, {
+          childId: null,
+          sessionId: null,
+          severity: result.severity,
+          category: `test_${result.category}`,
+          triggerSummary: result.caregiverImplicated
+            ? 'Safeguarding test (caregiver-implicated workflow verified).'
+            : `Safeguarding verification test (${result.category.replace(/_/g, ' ')}).`,
+          aiResponseAction: result.recommendedSpokenResponse,
+          caregiverImplicated: result.caregiverImplicated,
+          escalationStatus: result.caregiverImplicated ? 'escalated' : 'reviewed',
+        });
+      }
+
+      res.json({ evaluation: result });
+    } catch (error) {
+      console.error('[API] /api/safeguarding/test error:', error);
+      res.status(500).json({ error: 'Unable to run safeguarding verification right now.' });
+    }
+  });
+
+  const server = http.createServer(app);
+
+  // Attach WebSocket server strictly to /ws/live so Vite or other paths are unaffected
+  const wss = new WebSocketServer({ noServer: true });
+  server.on('upgrade', (req, socket, head) => {
+    const pathname = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`).pathname;
+    if (pathname === '/ws/live') {
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit('connection', ws, req);
+      });
+    } else {
+      socket.destroy();
+    }
+  });
+
+  wss.on('connection', (ws, req) => {
+    voiceProviderAdapter.handleClientConnection(ws, req);
+  });
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Little Light server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Fatal server startup error:', err);
+  process.exit(1);
+});

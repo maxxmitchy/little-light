@@ -1,0 +1,709 @@
+import type { IncomingMessage } from 'http';
+import {
+  Modality,
+  Type,
+  type FunctionDeclaration,
+  type LiveServerMessage,
+} from '@google/genai';
+import type WebSocket from 'ws';
+import { adminAuth } from '../lib/firebase-admin.ts';
+import {
+  createConversationSession,
+  createSafeguardingEvent,
+  finalizeConversationSession,
+  getLatestConsent,
+  getOrCreateParent,
+  getOwnedChild,
+} from '../db/repository.ts';
+import { VISUAL_CARDS } from '../shared/curriculum.ts';
+import { conversationAIService, type ChildContext, type SessionMomentContext } from './aiService.ts';
+import { liveAi } from './geminiClients.ts';
+import { evaluateUtteranceSafeguarding } from './safeguarding.ts';
+
+export interface VoiceProviderAdapter {
+  handleClientConnection(clientWs: WebSocket, req: IncomingMessage): void;
+}
+
+interface ClientStartPayload {
+  type: 'start';
+  token: string;
+  childId: number;
+  storyId?: string | null;
+  clientHour?: number;
+  clientDayOfWeek?: number;
+  contextHint?: 'auto' | 'sunday_church' | 'after_school' | 'playful_game' | 'bedtime';
+}
+
+interface ClientAudioPayload {
+  type: 'audio';
+  audio: string; // base64 16kHz 16-bit PCM
+}
+
+interface ClientCardTappedPayload {
+  type: 'card_tapped';
+  cardId: string;
+}
+
+interface ClientSparkTopicPayload {
+  type: 'spark_topic';
+  topic: 'church' | 'school' | 'game' | 'story';
+}
+
+interface ClientEndPayload {
+  type: 'end';
+}
+
+type ClientMessage =
+  | ClientStartPayload
+  | ClientAudioPayload
+  | ClientCardTappedPayload
+  | ClientSparkTopicPayload
+  | ClientEndPayload;
+
+const SHOW_PICTURE_CARD_TOOL: FunctionDeclaration = {
+  name: 'show_picture_card',
+  description:
+    'Displays a warm, illustrated storybook picture card on the child screen to spark curiosity, celebrate Sunday/church, discuss school, illustrate a Bible story, or warmly engage a quiet/shy child.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      card_id: {
+        type: Type.STRING,
+        description: `The picture card ID to show. Must be one of: ${VISUAL_CARDS.map((c) => c.id).join(', ')}.`,
+        enum: VISUAL_CARDS.map((c) => c.id),
+      },
+      short_caption: {
+        type: Type.STRING,
+        description: 'Optional cheerful 4-to-10-word child-friendly caption to show under the picture.',
+      },
+    },
+    required: ['card_id'],
+  },
+};
+
+const CLEAR_PICTURE_CARD_TOOL: FunctionDeclaration = {
+  name: 'clear_picture_card',
+  description: 'Gently hides the current picture card on screen when returning to normal voice chat.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {},
+  },
+};
+
+function safeSend(ws: WebSocket, payload: Record<string, unknown>) {
+  if (ws.readyState === ws.OPEN) {
+    ws.send(JSON.stringify(payload));
+  }
+}
+
+function chooseDefaultCardForMoment(
+  moment: SessionMomentContext,
+  child: ChildContext,
+  storyId?: string | null,
+): string | null {
+  if (!child.enableVisualCards || !child.acceptedProactiveEngagement) return null;
+  if (storyId) {
+    const storyMap: Record<string, string> = {
+      'good-samaritan': 'good_samaritan',
+      'noahs-ark': 'noahs_ark',
+      'lost-sheep': 'lost_sheep',
+      'calming-the-storm': 'calming_storm',
+    };
+    if (storyMap[storyId]) return storyMap[storyId];
+  }
+  if (moment.dayOfWeek === 0 && child.enableSundayChurch) return 'sunday_church';
+  if (moment.dayOfWeek >= 1 && moment.dayOfWeek <= 5 && moment.hour >= 14 && moment.hour < 18 && child.enableSchoolCheckIns) {
+    return 'school_learning';
+  }
+  if (moment.hour >= 18) return 'bedtime_stars';
+  return 'animal_friends';
+}
+
+export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
+  handleClientConnection(clientWs: WebSocket, _req: IncomingMessage): void {
+    let liveSession: Awaited<ReturnType<typeof liveAi.live.connect>> | null = null;
+    let dbSessionId: number | null = null;
+    let parentId: number | null = null;
+    let childId: number | null = null;
+    let childContext: ChildContext | null = null;
+    let momentContext: SessionMomentContext = {
+      dayOfWeek: new Date().getDay(),
+      hour: new Date().getHours(),
+    };
+
+    let startedAtMs = Date.now();
+    let maxDurationTimer: NodeJS.Timeout | null = null;
+    let silenceNudgeTimer: NodeJS.Timeout | null = null;
+    let consecutiveSilenceNudges = 0;
+    let aiCurrentlySpeaking = false;
+    let finalized = false;
+    let safeguardingFlagged = false;
+    let turnCount = 0;
+    let lastCardShownId: string | null = null;
+
+    const transcriptLines: Array<{ speaker: 'child' | 'assistant'; text: string }> = [];
+    let inputTranscriptBuffer = '';
+    let outputTranscriptBuffer = '';
+    let safeguardingCheckTimer: NodeJS.Timeout | null = null;
+
+    const clearSilenceTimer = () => {
+      if (silenceNudgeTimer) {
+        clearTimeout(silenceNudgeTimer);
+        silenceNudgeTimer = null;
+      }
+    };
+
+    const emitVisualCard = (cardId: string, customCaption?: string) => {
+      const card = VISUAL_CARDS.find((c) => c.id === cardId);
+      if (!card) return null;
+      lastCardShownId = card.id;
+      const payload = {
+        id: card.id,
+        title: card.title,
+        caption: customCaption?.trim() || card.caption,
+        imageUrl: card.imageUrl,
+        category: card.category,
+      };
+      safeSend(clientWs, { type: 'visual_card', card: payload });
+      return payload;
+    };
+
+    const scheduleProactiveSilenceNudge = () => {
+      clearSilenceTimer();
+      if (
+        finalized ||
+        !liveSession ||
+        !childContext ||
+        !childContext.enableProactiveNudges ||
+        !childContext.acceptedProactiveEngagement ||
+        consecutiveSilenceNudges >= 3
+      ) {
+        return;
+      }
+
+      // Progressive gentle spacing: 11s -> 15s -> 18s
+      const waitMs =
+        consecutiveSilenceNudges === 0 ? 11000 : consecutiveSilenceNudges === 1 ? 15000 : 18000;
+
+      silenceNudgeTimer = setTimeout(() => {
+        if (finalized || !liveSession || !childContext || aiCurrentlySpeaking) return;
+        consecutiveSilenceNudges += 1;
+
+        const isSunday = momentContext.dayOfWeek === 0 && childContext.enableSundayChurch;
+        const isAfterSchool =
+          momentContext.dayOfWeek >= 1 &&
+          momentContext.dayOfWeek <= 5 &&
+          momentContext.hour >= 14 &&
+          momentContext.hour < 18 &&
+          childContext.enableSchoolCheckIns;
+
+        let nudgeInstruction = '';
+        if (consecutiveSilenceNudges === 1) {
+          const cardSuggestion = isSunday
+            ? 'sunday_church'
+            : isAfterSchool
+            ? 'school_learning'
+            : lastCardShownId === 'animal_friends'
+            ? 'nature_wonder'
+            : 'animal_friends';
+
+          if (childContext.enableVisualCards) {
+            emitVisualCard(cardSuggestion);
+          }
+          const cardObj = VISUAL_CARDS.find((c) => c.id === cardSuggestion);
+          nudgeInstruction = `[PROACTIVE_NUDGE #1 — CHILD IS QUIET] ${childContext.nickname} hasn't spoken yet and may feel shy! Gently spark their smile without any pressure.${
+            cardObj && childContext.enableVisualCards
+              ? ` You just flashed the "${cardObj.title}" picture card on their screen (${cardObj.caption}). Talk warmly about the picture and invite them to tap it or answer one tiny, super-fun question (like an animal sound, colour, or easy guess)!`
+              : ` Offer a super playful, tiny easy question like guessing an animal sound or favourite colour!`
+          }`;
+        } else if (consecutiveSilenceNudges === 2) {
+          nudgeInstruction = `[PROACTIVE_NUDGE #2 — STILL QUIET] ${childContext.nickname} is still quiet—be extra warm and zero-pressure! Offer a joyful two-choice game tailored to age ${childContext.age}, like "Would you like to hear a tiny story about Noah's cosy boat with two lambs, or shall we spot colours together?"`;
+        } else {
+          nudgeInstruction = `[PROACTIVE_NUDGE #3 — GENTLE COMFORT STORY] ${childContext.nickname} seems happy just listening quietly! Say warmly "It is totally okay if you just want to listen quietly today!" and share a cheerful, gentle 20-second mini-story about kindness or a happy little lamb, ending with a soft invitation whenever they feel ready to chat.`;
+        }
+
+        safeSend(clientWs, {
+          type: 'proactive_prompt',
+          nudgeNumber: consecutiveSilenceNudges,
+        });
+
+        try {
+          aiCurrentlySpeaking = true;
+          liveSession.sendRealtimeInput({ text: nudgeInstruction });
+        } catch (err) {
+          console.error('[VoiceAdapter] Failed sending proactive nudge:', err);
+          aiCurrentlySpeaking = false;
+        }
+      }, waitMs);
+    };
+
+    const runSafeguardingFlush = async (utterance: string) => {
+      if (!utterance.trim() || !parentId || !childContext) return;
+      const text = utterance.trim();
+      transcriptLines.push({ speaker: 'child', text });
+      turnCount += 1;
+
+      const evaluation = await evaluateUtteranceSafeguarding(text, childContext.age);
+      if (evaluation.flagged) {
+        safeguardingFlagged = true;
+        await createSafeguardingEvent(parentId, {
+          childId,
+          sessionId: dbSessionId,
+          severity: evaluation.severity,
+          category: evaluation.category,
+          triggerSummary: evaluation.caregiverImplicated
+            ? 'Protected safeguarding escalation triggered.'
+            : `Detected ${evaluation.category.replace(/_/g, ' ')} signal during conversation.`,
+          aiResponseAction: evaluation.recommendedSpokenResponse,
+          caregiverImplicated: evaluation.caregiverImplicated,
+          escalationStatus: evaluation.caregiverImplicated ? 'escalated' : 'review_needed',
+        });
+
+        if (liveSession) {
+          try {
+            liveSession.sendContextUpdate({
+              systemInstruction: `${conversationAIService.buildSystemInstruction(childContext, null, momentContext)}
+
+IMMEDIATE SAFEGUARDING OVERRIDE:
+Speak the following calm reassurance gently in your own warm voice, without asking leading questions, without interrogating, and without promising secrecy:
+"${evaluation.recommendedSpokenResponse}"`,
+            });
+          } catch (err) {
+            console.error('[VoiceAdapter] Context update failed:', err);
+          }
+        }
+
+        safeSend(clientWs, {
+          type: 'safeguarding_notice',
+          caregiverImplicated: evaluation.caregiverImplicated,
+          message: evaluation.recommendedSpokenResponse,
+        });
+      }
+    };
+
+    const finalizeSession = async (reason: string) => {
+      if (finalized) return;
+      finalized = true;
+
+      clearSilenceTimer();
+      if (maxDurationTimer) {
+        clearTimeout(maxDurationTimer);
+        maxDurationTimer = null;
+      }
+      if (safeguardingCheckTimer) {
+        clearTimeout(safeguardingCheckTimer);
+        safeguardingCheckTimer = null;
+      }
+      if (inputTranscriptBuffer.trim()) {
+        await runSafeguardingFlush(inputTranscriptBuffer);
+        inputTranscriptBuffer = '';
+      }
+      if (outputTranscriptBuffer.trim()) {
+        transcriptLines.push({ speaker: 'assistant', text: outputTranscriptBuffer.trim() });
+        outputTranscriptBuffer = '';
+      }
+
+      if (liveSession) {
+        try {
+          liveSession.close();
+        } catch {
+          // ignore close race
+        }
+        liveSession = null;
+      }
+
+      if (parentId && dbSessionId && childContext) {
+        const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtMs) / 1000));
+        try {
+          const summary = await conversationAIService.generateSessionSummary(
+            childContext,
+            transcriptLines,
+            safeguardingFlagged,
+          );
+          await finalizeConversationSession(parentId, dbSessionId, {
+            status: reason === 'safeguarding' ? 'safeguarding_paused' : 'ended',
+            durationSeconds,
+            turnCount,
+            summaryText: summary.summaryText,
+            topicsExplored: summary.topicsExplored.join(', '),
+            positiveThemes: summary.positiveThemes.join(', '),
+            suggestedActivity: summary.suggestedActivity,
+            safeguardingFlagged,
+          });
+          safeSend(clientWs, {
+            type: 'ended',
+            reason,
+            sessionId: dbSessionId,
+            summary,
+          });
+        } catch (err) {
+          console.error('[VoiceAdapter] Failed to finalize session:', err);
+          safeSend(clientWs, { type: 'ended', reason, sessionId: dbSessionId });
+        }
+      } else {
+        safeSend(clientWs, { type: 'ended', reason });
+      }
+    };
+
+    clientWs.on('message', async (raw) => {
+      let msg: ClientMessage;
+      try {
+        msg = JSON.parse(raw.toString()) as ClientMessage;
+      } catch {
+        safeSend(clientWs, { type: 'error', message: 'Invalid message format.' });
+        return;
+      }
+
+      if (msg.type === 'start') {
+        if (liveSession) return;
+        try {
+          const decoded = await adminAuth.verifyIdToken(msg.token);
+          const parent = await getOrCreateParent(
+            decoded.uid,
+            decoded.email ?? '',
+            decoded.name ?? '',
+          );
+          const consent = await getLatestConsent(parent.id);
+          if (!consent) {
+            safeSend(clientWs, {
+              type: 'error',
+              code: 'CONSENT_REQUIRED',
+              message: 'Please complete verifiable parental consent before starting a child session.',
+            });
+            clientWs.close();
+            return;
+          }
+
+          const child = await getOwnedChild(parent.id, Number(msg.childId));
+          if (!child) {
+            safeSend(clientWs, {
+              type: 'error',
+              code: 'CHILD_NOT_FOUND',
+              message: 'Child profile not found.',
+            });
+            clientWs.close();
+            return;
+          }
+
+          const hour =
+            typeof msg.clientHour === 'number' && msg.clientHour >= 0 && msg.clientHour <= 23
+              ? msg.clientHour
+              : new Date().getHours();
+          const dayOfWeek =
+            typeof msg.clientDayOfWeek === 'number' && msg.clientDayOfWeek >= 0 && msg.clientDayOfWeek <= 6
+              ? msg.clientDayOfWeek
+              : new Date().getDay();
+
+          momentContext = { dayOfWeek, hour };
+
+          if (child.allowedStartHour <= child.allowedEndHour) {
+            if (hour < child.allowedStartHour || hour >= child.allowedEndHour) {
+              safeSend(clientWs, {
+                type: 'error',
+                code: 'OUTSIDE_ALLOWED_HOURS',
+                message: `Little Light is resting right now. Allowed conversation hours for ${child.nickname} are ${String(child.allowedStartHour).padStart(2, '0')}:00 to ${String(child.allowedEndHour).padStart(2, '0')}:00.`,
+              });
+              clientWs.close();
+              return;
+            }
+          }
+
+          parentId = parent.id;
+          childId = child.id;
+          childContext = {
+            nickname: child.nickname,
+            age: child.age,
+            preferredLanguage: child.preferredLanguage,
+            voiceName: child.voiceName,
+            learningFocus: child.learningFocus,
+            parentApprovedMemory: child.parentApprovedMemory,
+            storeLongTermMemory: parent.storeLongTermMemory,
+            enableProactiveNudges: child.enableProactiveNudges,
+            enableVisualCards: child.enableVisualCards,
+            enableSchoolCheckIns: child.enableSchoolCheckIns,
+            enableSundayChurch: child.enableSundayChurch,
+            currentSchoolTopics: child.currentSchoolTopics,
+            acceptedProactiveEngagement: consent.acceptedProactiveEngagement,
+          };
+
+          const dbSession = await createConversationSession(
+            parent.id,
+            child.id,
+            parent.dataRetentionDays,
+            msg.storyId ?? null,
+          );
+          dbSessionId = dbSession.id;
+          startedAtMs = Date.now();
+
+          const systemInstruction = conversationAIService.buildSystemInstruction(
+            childContext,
+            msg.storyId ?? null,
+            momentContext,
+          );
+
+          const toolsConfig =
+            childContext.enableVisualCards && childContext.acceptedProactiveEngagement
+              ? [{ functionDeclarations: [SHOW_PICTURE_CARD_TOOL, CLEAR_PICTURE_CARD_TOOL] }]
+              : undefined;
+
+          liveSession = await liveAi.live.connect({
+            model: 'gemini-4-live',
+            config: {
+              responseModalities: [Modality.AUDIO],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: child.voiceName || 'Zephyr',
+                  },
+                },
+              },
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
+              tools: toolsConfig,
+              systemInstruction,
+            },
+            callbacks: {
+              onopen: () => {
+                safeSend(clientWs, {
+                  type: 'ready',
+                  sessionId: dbSessionId,
+                  maxSessionMinutes: child.maxSessionMinutes,
+                });
+              },
+              onmessage: (message: LiveServerMessage) => {
+                // Handle Live API visual picture card tool calls
+                if (message.toolCall?.functionCalls?.length && liveSession) {
+                  for (const call of message.toolCall.functionCalls) {
+                    if (call.name === 'show_picture_card') {
+                      const args = (call.args || {}) as { card_id?: string; short_caption?: string };
+                      const shown = args.card_id
+                        ? emitVisualCard(args.card_id, args.short_caption)
+                        : null;
+                      liveSession.sendToolResponse({
+                        functionResponses: [
+                          {
+                            id: call.id,
+                            name: call.name,
+                            response: shown
+                              ? { shown: true, title: shown.title, caption: shown.caption }
+                              : { shown: false, reason: 'Unknown card_id' },
+                          },
+                        ],
+                      });
+                    } else if (call.name === 'clear_picture_card') {
+                      lastCardShownId = null;
+                      safeSend(clientWs, { type: 'clear_visual_card' });
+                      liveSession.sendToolResponse({
+                        functionResponses: [
+                          {
+                            id: call.id,
+                            name: call.name,
+                            response: { cleared: true },
+                          },
+                        ],
+                      });
+                    }
+                  }
+                }
+
+                const content = message.serverContent;
+                if (!content) return;
+
+                if (content.interrupted) {
+                  aiCurrentlySpeaking = false;
+                  consecutiveSilenceNudges = 0;
+                  clearSilenceTimer();
+                  safeSend(clientWs, { type: 'interrupted' });
+                }
+
+                if (content.inputTranscription?.text) {
+                  // Child spoke! Reset silence nudge counters immediately
+                  consecutiveSilenceNudges = 0;
+                  clearSilenceTimer();
+                  inputTranscriptBuffer += content.inputTranscription.text;
+                  safeSend(clientWs, {
+                    type: 'input_transcript',
+                    text: content.inputTranscription.text,
+                  });
+                  if (safeguardingCheckTimer) clearTimeout(safeguardingCheckTimer);
+                  safeguardingCheckTimer = setTimeout(() => {
+                    const chunk = inputTranscriptBuffer;
+                    inputTranscriptBuffer = '';
+                    void runSafeguardingFlush(chunk);
+                  }, 1400);
+                }
+
+                if (content.outputTranscription?.text) {
+                  outputTranscriptBuffer += content.outputTranscription.text;
+                  safeSend(clientWs, {
+                    type: 'output_transcript',
+                    text: content.outputTranscription.text,
+                  });
+                }
+
+                for (const part of content.modelTurn?.parts ?? []) {
+                  if (part.inlineData?.data) {
+                    aiCurrentlySpeaking = true;
+                    clearSilenceTimer();
+                    safeSend(clientWs, {
+                      type: 'audio',
+                      audio: part.inlineData.data,
+                    });
+                  }
+                }
+
+                if (content.turnComplete) {
+                  aiCurrentlySpeaking = false;
+                  if (inputTranscriptBuffer.trim()) {
+                    const chunk = inputTranscriptBuffer;
+                    inputTranscriptBuffer = '';
+                    void runSafeguardingFlush(chunk);
+                  }
+                  if (outputTranscriptBuffer.trim()) {
+                    transcriptLines.push({
+                      speaker: 'assistant',
+                      text: outputTranscriptBuffer.trim(),
+                    });
+                    outputTranscriptBuffer = '';
+                  }
+                  safeSend(clientWs, { type: 'turn_complete' });
+                  // Start gentle proactive silence monitor after Little Light finishes speaking
+                  scheduleProactiveSilenceNudge();
+                }
+              },
+              onerror: (err: unknown) => {
+                console.error('[VoiceAdapter] Gemini Live error:', err);
+                safeSend(clientWs, {
+                  type: 'error',
+                  message: 'Voice connection paused briefly. Reconnecting...',
+                });
+              },
+              onclose: () => {
+                if (!finalized) {
+                  void finalizeSession('upstream_closed');
+                }
+              },
+            },
+          });
+
+          // Build a tailored opening spark based on parent hint, Sunday, after-school, or requested story
+          let openingPrompt = `Start the conversation right now with a warm, cheerful greeting for ${child.nickname}!`;
+          if (msg.contextHint === 'sunday_church') {
+            openingPrompt = `Start the conversation warmly for ${child.nickname} with joyful Sunday & church energy! Show the "sunday_church" picture card if visual cards are enabled, and ask warmly if they went to church, sang songs, or would like a happy story about Jesus.`;
+          } else if (msg.contextHint === 'after_school') {
+            openingPrompt = `Start the conversation warmly for ${child.nickname} as an after-school friend! Show the "school_learning" picture card if visual cards are enabled, and ask playfully what fun thing they drew, counted, learned, or played at school today.`;
+          } else if (msg.contextHint === 'playful_game') {
+            openingPrompt = `Start the conversation warmly for ${child.nickname} by showing the "animal_friends" picture card if visual cards are enabled and inviting them into a cheerful "Guess the Animal Sound" game!`;
+          } else if (msg.contextHint === 'bedtime') {
+            openingPrompt = `Start a soft, cosy bedtime chat for ${child.nickname}, show the "bedtime_stars" picture card if visual cards are enabled, and gently ask about one happy moment from their day.`;
+          } else if (msg.storyId) {
+            const defaultCard = chooseDefaultCardForMoment(momentContext, childContext, msg.storyId);
+            if (defaultCard) emitVisualCard(defaultCard);
+            openingPrompt = `Greet ${child.nickname} warmly and cheerfully offer to share the requested story right away!`;
+          }
+
+          aiCurrentlySpeaking = true;
+          liveSession.sendRealtimeInput({ text: openingPrompt });
+
+          const maxMs = Math.max(1, child.maxSessionMinutes) * 60 * 1000;
+          maxDurationTimer = setTimeout(() => {
+            safeSend(clientWs, {
+              type: 'time_limit_reached',
+              message: `Little Light time is finished for now! Great talking with you, ${child.nickname}.`,
+            });
+            void finalizeSession('time_limit');
+          }, maxMs);
+        } catch (error) {
+          console.error('[VoiceAdapter] Failed to initialize voice session:', error);
+          safeSend(clientWs, {
+            type: 'error',
+            message:
+              'Unable to start the live voice companion right now. Please check your connection and try again.',
+          });
+          clientWs.close();
+        }
+        return;
+      }
+
+      if (msg.type === 'audio' && liveSession) {
+        try {
+          liveSession.sendRealtimeInput({
+            audio: {
+              data: msg.audio,
+              mimeType: 'audio/pcm;rate=16000',
+            },
+          });
+        } catch (err) {
+          console.error('[VoiceAdapter] Failed sending audio chunk:', err);
+        }
+        return;
+      }
+
+      if (msg.type === 'card_tapped' && liveSession && childContext) {
+        consecutiveSilenceNudges = 0;
+        clearSilenceTimer();
+        const card = VISUAL_CARDS.find((c) => c.id === msg.cardId);
+        if (card) {
+          try {
+            aiCurrentlySpeaking = true;
+            liveSession.sendRealtimeInput({
+              text: `[CHILD_TAPPED_PICTURE] ${childContext.nickname} just happily tapped the "${card.title}" picture on the screen (${card.caption})! React with warm delight right away and ask one playful, age-${childContext.age} question about something in that picture.`,
+            });
+          } catch (err) {
+            console.error('[VoiceAdapter] Failed sending card_tapped cue:', err);
+          }
+        }
+        return;
+      }
+
+      if (msg.type === 'spark_topic' && liveSession && childContext) {
+        consecutiveSilenceNudges = 0;
+        clearSilenceTimer();
+        const topicMap: Record<
+          ClientSparkTopicPayload['topic'],
+          { cardId: string; prompt: string }
+        > = {
+          church: {
+            cardId: 'sunday_church',
+            prompt: `[SPARK_TOPIC] ${childContext.nickname} wants to chat about church and Jesus! Talk joyfully about church, songs, friends, or Jesus' love and ask one warm question.`,
+          },
+          school: {
+            cardId: 'school_learning',
+            prompt: `[SPARK_TOPIC] ${childContext.nickname} wants to chat about school and learning! Ask playfully about letters, numbers, colours, painting, or friends at school.`,
+          },
+          game: {
+            cardId: 'animal_friends',
+            prompt: `[SPARK_TOPIC] ${childContext.nickname} wants to play a lively voice game! Start a joyful animal sound or I-Spy guessing game using the Meadow Animal Friends picture.`,
+          },
+          story: {
+            cardId: 'noahs_ark',
+            prompt: `[SPARK_TOPIC] ${childContext.nickname} wants a cosy interactive Bible story! Offer Noah's Ark or another warm Bible story with interactive questions.`,
+          },
+        };
+        const picked = topicMap[msg.topic];
+        if (childContext.enableVisualCards && childContext.acceptedProactiveEngagement) {
+          emitVisualCard(picked.cardId);
+        }
+        try {
+          aiCurrentlySpeaking = true;
+          liveSession.sendRealtimeInput({ text: picked.prompt });
+        } catch (err) {
+          console.error('[VoiceAdapter] Failed sending spark_topic cue:', err);
+        }
+        return;
+      }
+
+      if (msg.type === 'end') {
+        await finalizeSession('user_ended');
+      }
+    });
+
+    clientWs.on('close', () => {
+      if (!finalized) {
+        void finalizeSession('client_disconnected');
+      }
+    });
+  }
+}
+
+export const voiceProviderAdapter: VoiceProviderAdapter = new GeminiLiveVoiceAdapter();
