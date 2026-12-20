@@ -32,6 +32,7 @@ import {
 import { LearningLibrarySection } from './LearningLibrarySection.tsx';
 import { CurriculumMapSection } from './CurriculumMapSection.tsx';
 import { GuidedJourneysSection } from './GuidedJourneysSection.tsx';
+import { DailyDiscoverySection } from './DailyDiscoverySection.tsx';
 import { getDailyDiscovery } from '../shared/dailyDiscovery.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 import { SafeguardingSection } from './SafeguardingSection.tsx';
@@ -535,67 +536,12 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
             </section>
 
             {selectedChild && (
-              <section className="rounded-3xl border border-[#D9E6D8] bg-[#F5FAF4] p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-[#47704F]">Today's Little Discovery</p>
-                    <p className="mt-1 text-xs text-[#627565]">A simple activity with clear steps you can follow together</p>
-                  </div>
-                  <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-[#47704F]">
-                    {dailyDiscovery.durationMinutes} minutes
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#2C2620]">{dailyDiscovery.title}</h2>
-                  <p className="text-xs font-medium text-[#47704F]">{dailyDiscovery.pillar} · {dailyDiscovery.skill}</p>
-                </div>
-                <div className="rounded-2xl bg-white/85 p-4 sm:p-5 space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#47704F]">What we're learning</p>
-                  <p className="text-sm leading-relaxed text-[#2C2620]">{dailyDiscovery.outcome}</p>
-                  <p className="text-xs leading-relaxed text-[#627565]"><strong>What you need:</strong> {dailyDiscovery.materials.join(', ')}</p>
-                </div>
-                <div className="rounded-2xl bg-white/85 p-4 sm:p-5 space-y-3">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#47704F]">Tell your child</p>
-                    <p className="text-sm leading-relaxed text-[#2C2620]">{dailyDiscovery.childIntro}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#47704F]">Words you can use</p>
-                    <ul className="list-disc pl-5 space-y-1">
-                      {dailyDiscovery.parentScript.map((line, index) => (
-                        <li key={index} className="text-sm leading-relaxed text-[#4D5D4F]">{line}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-                <div className="rounded-2xl bg-white/85 p-4 sm:p-5 space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#47704F]">Let's do it together</p>
-                  <ol className="list-decimal pl-5 space-y-2">
-                    {dailyDiscovery.steps.map((step, index) => (
-                      <li key={index} className="text-sm leading-relaxed text-[#4D5D4F]">{step}</li>
-                    ))}
-                  </ol>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="rounded-2xl bg-white/80 p-4 space-y-2">
-                    <p className="text-xs font-semibold text-[#2C2620]">Example</p>
-                    <p className="text-sm leading-relaxed text-[#4D5D4F]">{dailyDiscovery.example}</p>
-                    <p className="text-xs leading-relaxed text-[#47704F]"><strong>For {selectedChild.nickname}'s age:</strong> {dailyDiscovery.ageAdaptations[getAgeBand(selectedChild.age)]}</p>
-                  </div>
-                  <div className="rounded-2xl bg-white/80 p-4 space-y-2">
-                    <p className="text-xs font-semibold text-[#2C2620]">A little parent guide</p>
-                    <p className="text-sm leading-relaxed text-[#4D5D4F]">{dailyDiscovery.parentGuide}</p>
-                    <p className="text-xs leading-relaxed text-[#8A5B32]"><strong>Safety note:</strong> {dailyDiscovery.safetyNote}</p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-[11px] text-[#627565]">No AI conversation is needed. There is no test and no perfect answer. Stop whenever your child is ready.</p>
-                  <button type="button" onClick={() => onTabChange('library')}
-                    className="min-h-[42px] px-4 rounded-xl bg-[#47704F] text-white text-xs font-semibold hover:bg-[#385A3F]">
-                    Explore more learning
-                  </button>
-                </div>
-              </section>
+              <DailyDiscoverySection
+                discovery={dailyDiscovery}
+                childNickname={selectedChild.nickname}
+                childAge={selectedChild.age}
+                onExplore={() => onTabChange('library')}
+              />
             )}
 
             {/* Clean Unboxed Overview Metrics */}
