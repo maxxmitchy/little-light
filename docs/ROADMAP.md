@@ -23,7 +23,7 @@ Success is measured by learning outcomes, parent-child activities completed, age
 | Wave 1 — child safety and session security | Implemented, unverified | 65% | Fail-closed moderation, parent PIN, bounded WebSockets and session controls committed; needs typecheck, tests, adversarial and real-device validation |
 | Wave 2 — privacy, consent and family controls | Partially implemented | 55% | Consent withdrawal, export, deletion and retention paths exist; guardian verification, independent escalation, privacy counsel and end-to-end tests remain |
 | Wave 3 — reliability, cost and operations | Partially implemented | 45% | PostgreSQL migrations, readiness, maintenance and usage ledger exist; CI and backup/restore, deployment, load and monitoring evidence remain |
-| Wave 4 — product learning experience | In progress | 45% | 10 Daily Discoveries plus all 8 Bible stories and 18 character modules now have parent-led, age-adapted practical guides; a 10-pillar curriculum map with 29 skills and all 10 Daily Discoveries linked is now visible in the parent library; progress model, reviewed activity breadth and educator validation remain |
+| Wave 4 — product learning experience | In progress | 45% | 10 Daily Discoveries plus all 8 Bible stories and 18 character modules now have parent-led, age-adapted practical guides; a 10-pillar curriculum map with 29 skills and all 10 Daily Discoveries linked is now visible in the parent library; five guided learning journeys now combine the activities into 10–15 minute parent-led sessions; progress model, reviewed activity breadth and educator validation remain |
 | Wave 5 — subscription and growth | Planned | 10% | Pricing and entitlement design, billing, family value reporting and subscription operations |
 | Wave 6 — Nigeria localisation and international readiness | Foundation exists | 15% | Nigeria timezone and language options are represented; local language content/audio QA and country-by-country compliance remain |
 
@@ -165,7 +165,7 @@ Evaluate a small, managed container runtime plus managed PostgreSQL in the same 
 - [x] Rewrite all 10 activities as actionable mini lessons with child-friendly introductions, parent scripts, numbered steps, examples, age-specific adaptations, learning outcomes, materials, parent guidance and safety notes.
 - [x] Expand the parent dashboard to show the full lesson flow instead of vague summary paragraphs.
 - [x] Add automated content-quality tests requiring all 10 activities to include the full teaching structure and rejecting the previously identified vague wording.
-- [ ] Create 10–15 minute guided learning journeys with short segments and natural stopping points.
+- [x] Create five 10–15 minute guided learning journeys with short segments, age adaptations and natural stopping points.
 - [ ] Add a daily "Little Discovery" that combines one story/question, one playful challenge and one offline activity.
 - [ ] Add adaptive repetition: revisit skills a child finds difficult without labelling or shaming the child.
 - [ ] Add interactive activities that do not require voice or an AI call: matching, sorting, counting, picture hunts, sound recognition and sequencing.
@@ -267,3 +267,4 @@ Evaluate a small, managed container runtime plus managed PostgreSQL in the same 
 - **2026-12-20:** Resolved the Vite 8.4.4 / esbuild peer dependency conflict by updating the root esbuild range to `^0.28.0`.
 - **2026-12-20:** Added a deterministic Daily Discovery activity library and parent-dashboard card, with age-specific guidance and safety notes. Added unit tests for date selection, age adaptations, required guidance and immutable source data.
 - **2026-12-20:** GitHub Actions run #160 passed dependency installation, TypeScript typecheck, unit tests, PostgreSQL migrations, maintenance smoke test and production build. This verifies the current CI pipeline on commit `1da03cd93366a246bc0963a563f1d2ed4b12b3e5`; it does not replace real-device, security, legal, staging or production verification.
+\n- **2026-12-20:** Added five age-adapted guided learning journeys (10–14 minutes each) using deterministic Daily Discovery activities. Each segment includes parent cues, child prompts and a natural stopping point. Added parent-facing journey cards and automated duration, activity-reference and age-adaptation tests. CI run #186 pending.\n
