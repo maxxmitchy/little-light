@@ -96,3 +96,4 @@ Cloud Run WebSocket connections are stateful on one instance, but subsequent con
 - Cloud Run pricing and instance-based free tier: https://cloud.google.com/run/pricing
 - Cloud Run WebSockets, timeout, reconnect, and billing behavior: https://cloud.google.com/run/docs/triggering/websockets
 - Cloud SQL regional CPU, memory, storage, and HA pricing: https://cloud.google.com/sql/pricing
+- Nigeria Data Protection Act, 2023 (sections 31 and 41–43): https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf
