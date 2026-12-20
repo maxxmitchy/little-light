@@ -39,7 +39,7 @@ Little Light uses long-lived WebSocket sessions. A connected WebSocket is treate
 
 ### Cloud SQL
 
-Cloud SQL pricing includes CPU, memory, storage, backups, and networking. Its pricing page shows an illustrative Enterprise dedicated-core baseline of USD $0.0413 per vCPU-hour plus USD $0.007 per GiB-hour for memory at the displayed base rates. A 1-vCPU, 3.75-GiB instance at those base rates is approximately. High availability applies separate HA rates for CPU and memory (double the displayed base rates), before storage and other charges:
+Cloud SQL pricing includes CPU, memory, storage, backups, and networking. Its pricing page shows an illustrative Enterprise dedicated-core baseline of USD $0.0413 per vCPU-hour plus USD $0.007 per GiB-hour for memory at the displayed base rates. A 1-vCPU, 3.75-GiB instance at those base rates costs approximately the following. High availability applies separate HA rates for CPU and memory (double the displayed base rates), before storage and other charges:
 
 `(0.0413 + (3.75 × 0.007)) × 730 = USD $49.31/month`
 
