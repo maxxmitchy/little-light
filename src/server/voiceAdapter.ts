@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import {
   createConversationSession,
+  getParentVoiceUsageLast24Hours,
   createSafeguardingEvent,
   finalizeConversationSession,
   getLatestConsent,
@@ -460,6 +461,23 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             return;
           }
 
+          const configuredDailyMinutes = Number(process.env.MAX_DAILY_SESSION_MINUTES || 60);
+          const maxDailyMinutes = Number.isInteger(configuredDailyMinutes) && configuredDailyMinutes > 0
+            ? Math.min(480, configuredDailyMinutes)
+            : 60;
+          const usedSeconds = await getParentVoiceUsageLast24Hours(parent.id);
+          const remainingMinutes = Math.floor((maxDailyMinutes * 60 - usedSeconds) / 60);
+          if (remainingMinutes < 1) {
+            safeSend(clientWs, {
+              type: 'error',
+              code: 'DAILY_LIMIT_REACHED',
+              message: 'Little Light has reached the family voice-time limit for the last 24 hours. Please try again later.',
+            });
+            clientWs.close(1008, 'Family voice-time limit reached');
+            return;
+          }
+          const effectiveMaxSessionMinutes = Math.min(child.maxSessionMinutes, remainingMinutes);
+
           // Never trust browser-supplied clock values for parental time restrictions.
           try {
             momentContext = getMomentInTimeZone(parent.timezone || 'Africa/Lagos');
@@ -559,7 +577,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                 safeSend(clientWs, {
                   type: 'ready',
                   sessionId: dbSessionId,
-                  maxSessionMinutes: child.maxSessionMinutes,
+                  maxSessionMinutes: effectiveMaxSessionMinutes,
                 });
               },
               onmessage: (message: LiveServerMessage) => {
@@ -788,7 +806,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
           assistantTurnInitiatedByServer = true;
           liveSession.sendRealtimeInput({ text: openingPrompt });
 
-          const maxMs = Math.max(1, child.maxSessionMinutes) * 60 * 1000;
+          const maxMs = Math.max(1, effectiveMaxSessionMinutes) * 60 * 1000;
           maxDurationTimer = setTimeout(() => {
             safeSend(clientWs, {
               type: 'time_limit_reached',
