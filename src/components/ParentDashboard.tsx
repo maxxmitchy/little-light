@@ -116,6 +116,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   const [timezoneDraft, setTimezoneDraft] = useState(data.parent.timezone || 'Africa/Lagos');
   const [savingSettings, setSavingSettings] = useState(false);
   const [confirmPurge, setConfirmPurge] = useState(false);
+  const [confirmConsentWithdrawal, setConfirmConsentWithdrawal] = useState(false);
 
   const selectedChild = useMemo(
     () =>
@@ -317,6 +318,20 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
       flashNotice('All conversation history permanently deleted.');
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to delete conversation history.');
+    }
+  };
+
+  const handleWithdrawConsent = async () => {
+    try {
+      const res = await authFetch('/api/consent/withdraw', { method: 'POST' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Unable to withdraw parental consent.');
+      }
+      setConfirmConsentWithdrawal(false);
+      await onRefresh();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to withdraw parental consent.');
     }
   };
 
@@ -1258,6 +1273,39 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                     </p>
                   </div>
                 ) : null}
+
+                <div className="pt-3 border-t border-[#EFE7D7] space-y-2.5">
+                  <p className="text-xs font-semibold text-[#8C3727]">Withdraw Parental Consent</p>
+                  <p className="text-xs leading-relaxed text-[#63584B]">
+                    Withdrawing consent immediately blocks new child sessions, closes active sessions, and deletes stored conversation summaries. Safeguarding records required for protection and accountability may be retained under a separate policy.
+                  </p>
+                  {!confirmConsentWithdrawal ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmConsentWithdrawal(true)}
+                      className="min-h-[44px] px-4 rounded-xl border border-[#E7C6BD] bg-[#FDF1EE] text-xs font-semibold text-[#B8412C]"
+                    >
+                      Withdraw Consent &amp; Stop Child Sessions
+                    </button>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleWithdrawConsent()}
+                        className="min-h-[44px] px-4 rounded-xl bg-[#B8412C] text-white text-xs font-semibold"
+                      >
+                        Confirm Withdrawal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmConsentWithdrawal(false)}
+                        className="min-h-[44px] px-4 rounded-xl border border-[#DFD4C0] text-xs font-semibold text-[#5C5145]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 <div className="pt-3 border-t border-[#EFE7D7] space-y-2.5">
                   <p className="text-xs font-semibold text-[#8C3727]">Delete Conversation History</p>
