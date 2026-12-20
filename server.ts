@@ -27,6 +27,7 @@ import { conversationAIService } from './src/server/aiService.ts';
 import { evaluateUtteranceSafeguarding } from './src/server/safeguarding.ts';
 import { voiceProviderAdapter } from './src/server/voiceAdapter.ts';
 import { checkDatabase, closeDatabasePool } from './src/db/index.ts';
+import { consumeRateLimit } from './src/server/rateLimiter.ts';
 import {
   BIBLICAL_STORIES,
   CHARACTER_MODULES,
@@ -39,24 +40,22 @@ import {
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
-// Lightweight in-memory sliding-window rate limiter per client key
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+// Shared PostgreSQL-backed rate limiting works across Cloud Run instances.
 function rateLimit(maxPerMinute: number) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const key = `${req.ip || 'unknown'}:${req.path}`;
-    const now = Date.now();
-    const bucket = rateBuckets.get(key);
-    if (!bucket || now > bucket.resetAt) {
-      rateBuckets.set(key, { count: 1, resetAt: now + 60_000 });
-      next();
-      return;
-    }
-    bucket.count += 1;
-    if (bucket.count > maxPerMinute) {
-      res.status(429).json({ error: 'Too many requests. Please pause a moment and try again.' });
-      return;
-    }
-    next();
+    const identity = `${req.ip || req.socket.remoteAddress || 'unknown'}:${req.method}:${req.path}`;
+    void consumeRateLimit(identity, maxPerMinute)
+      .then((allowed) => {
+        if (!allowed) {
+          res.status(429).json({ error: 'Too many requests. Please pause a moment and try again.' });
+          return;
+        }
+        next();
+      })
+      .catch((error) => {
+        console.error('[RateLimit] Shared rate-limit check failed:', error);
+        res.status(503).json({ error: 'This service is temporarily unavailable. Please try again shortly.' });
+      });
   };
 }
 
@@ -223,7 +222,7 @@ async function startServer() {
   });
 
   // Verifiable Parental Consent
-  app.post('/api/consent', requireAuth, rateLimit(20), async (req: AuthRequest, res) => {
+  app.post('/api/consent', requireAuth, rateLimit(5), async (req: AuthRequest, res) => {
     const parsed = consentSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'All parental consent confirmations and your full name are required.' });
@@ -276,7 +275,7 @@ async function startServer() {
   });
 
   // Verify Parent Gate PIN (for exiting Child Mode safely)
-  app.post('/api/parent/verify-pin', requireAuth, rateLimit(20), async (req: AuthRequest, res) => {
+  app.post('/api/parent/verify-pin', requireAuth, rateLimit(5), async (req: AuthRequest, res) => {
     const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
     try {
       const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
