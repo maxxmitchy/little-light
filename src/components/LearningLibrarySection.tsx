@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, HeartHandshake, Play } from 'lucide-react';
 import { BIBLICAL_STORIES, CHARACTER_MODULES, type BiblicalStory } from '../shared/curriculum.ts';
 import type { AgeBand } from '../shared/types.ts';
+import { getCharacterLearningGuide, getStoryLearningGuide } from '../shared/learningGuides.ts';
 
 interface LearningLibrarySectionProps {
   defaultAgeBand: AgeBand;
@@ -87,6 +88,7 @@ export const LearningLibrarySection: React.FC<LearningLibrarySectionProps> = ({
           {BIBLICAL_STORIES.map((story) => {
             const expanded = expandedStoryId === story.id;
             const showImage = Boolean(story.illustrationUrl) && !failedImages[story.id];
+            const learningGuide = getStoryLearningGuide(story.id);
             return (
               <article
                 key={story.id}
@@ -144,6 +146,31 @@ export const LearningLibrarySection: React.FC<LearningLibrarySectionProps> = ({
                         </ul>
                       </div>
                       <p className="text-xs italic text-[#7A6D5E]">{story.concludingMessage}</p>
+                      {learningGuide && (
+                        <div className="rounded-2xl bg-[#F5FAF4] border border-[#D9E6D8] p-4 space-y-3">
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-wide text-[#47704F]">Try this together</p>
+                            <p className="mt-1 text-sm leading-relaxed">{learningGuide.childIntroduction}</p>
+                          </div>
+                          <p className="text-xs text-[#627565]"><strong>Get ready:</strong> {learningGuide.parentPreparation}</p>
+                          <div>
+                            <p className="text-xs font-semibold text-[#2C2620] mb-1">What you can say</p>
+                            <ul className="list-disc pl-5 space-y-1">
+                              {learningGuide.parentWords.map((line) => <li key={line} className="text-xs leading-relaxed">{line}</li>)}
+                            </ul>
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-[#2C2620] mb-1">After the story</p>
+                            <ol className="list-decimal pl-5 space-y-1">
+                              {learningGuide.steps.map((step, index) => <li key={index} className="text-xs leading-relaxed">{step}</li>)}
+                            </ol>
+                          </div>
+                          <p className="text-xs leading-relaxed"><strong>Example:</strong> {learningGuide.example}</p>
+                          <p className="text-xs leading-relaxed"><strong>For this age:</strong> {learningGuide.ageAdaptations[ageBand]}</p>
+                          <p className="text-xs leading-relaxed text-[#47704F]"><strong>What your child practises:</strong> {learningGuide.learningOutcome}</p>
+                          <p className="text-xs leading-relaxed text-[#8A5B32]"><strong>Safety:</strong> {learningGuide.safetyNote}</p>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -178,6 +205,7 @@ export const LearningLibrarySection: React.FC<LearningLibrarySectionProps> = ({
           {CHARACTER_MODULES.map((mod) => {
             const expanded = expandedModuleId === mod.id;
             const adaptation = mod.ageAdaptations[ageBand];
+            const learningGuide = getCharacterLearningGuide(mod.id);
             return (
               <div
                 key={mod.id}
@@ -220,6 +248,23 @@ export const LearningLibrarySection: React.FC<LearningLibrarySectionProps> = ({
                         <strong className="text-[#2C2620]">Conversation prompt:</strong> {adaptation.suggestedConversation}
                       </span>
                     </div>
+                    {learningGuide && (
+                      <div className="rounded-xl bg-[#F5FAF4] border border-[#D9E6D8] p-4 space-y-2.5">
+                        <p className="text-xs font-bold uppercase tracking-wide text-[#47704F]">Try it in everyday life</p>
+                        <p>{learningGuide.childIntroduction}</p>
+                        <p><strong>Get ready:</strong> {learningGuide.parentPreparation}</p>
+                        <ul className="list-disc pl-5 space-y-1">
+                          {learningGuide.parentWords.map((line) => <li key={line}>{line}</li>)}
+                        </ul>
+                        <ol className="list-decimal pl-5 space-y-1">
+                          {learningGuide.steps.map((step, index) => <li key={index}>{step}</li>)}
+                        </ol>
+                        <p><strong>Example:</strong> {learningGuide.example}</p>
+                        <p><strong>For this age:</strong> {learningGuide.ageAdaptations[ageBand]}</p>
+                        <p className="text-[#47704F]"><strong>What your child practises:</strong> {learningGuide.learningOutcome}</p>
+                        <p className="text-[#8A5B32]"><strong>Safety:</strong> {learningGuide.safetyNote}</p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
