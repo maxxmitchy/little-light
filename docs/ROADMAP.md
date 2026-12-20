@@ -19,11 +19,11 @@ Success is measured by learning outcomes, parent-child activities completed, age
 
 | Workstream | Status | Progress estimate | Evidence / next gate |
 |---|---|---:|---|
-| Wave 0 — technical audit and baseline | In progress | 75% | Source inventory and audit document exist; dependency conflict identified; complete reproducible CI and runtime baseline |
+| Wave 0 — technical audit and baseline | In progress | 85% | Source audit, roadmap and baseline CI now exist; run #160 passed typecheck, unit tests, PostgreSQL migrations, maintenance smoke test and production build; lockfile and full runtime/deployment verification remain |
 | Wave 1 — child safety and session security | Implemented, unverified | 65% | Fail-closed moderation, parent PIN, bounded WebSockets and session controls committed; needs typecheck, tests, adversarial and real-device validation |
 | Wave 2 — privacy, consent and family controls | Partially implemented | 55% | Consent withdrawal, export, deletion and retention paths exist; guardian verification, independent escalation, privacy counsel and end-to-end tests remain |
 | Wave 3 — reliability, cost and operations | Partially implemented | 45% | PostgreSQL migrations, readiness, maintenance and usage ledger exist; CI and backup/restore, deployment, load and monitoring evidence remain |
-| Wave 4 — product learning experience | Foundation exists | 30% | Story library and character modules exist; complete multi-domain learning pathways, assessments and parent-child activity plans |
+| Wave 4 — product learning experience | In progress | 35% | Existing story/character library plus a 10-activity age-adapted Daily Discovery feature; complete curriculum map, progress model and additional reviewed activity packs |
 | Wave 5 — subscription and growth | Planned | 10% | Pricing and entitlement design, billing, family value reporting and subscription operations |
 | Wave 6 — Nigeria localisation and international readiness | Foundation exists | 15% | Nigeria timezone and language options are represented; local language content/audio QA and country-by-country compliance remain |
 
@@ -44,9 +44,9 @@ These estimates are planning estimates based on repository source review, not au
 - [x] Record current release blockers and limitations.
 
 ### Outstanding
-- [ ] Resolve Vite 8 / esbuild peer dependency conflict (esbuild was raised to ^0.28.0; CI rerun required).
+- [x] Resolve Vite 8 / esbuild peer dependency conflict by raising root esbuild to ^0.28.0; dependency installation now succeeds in CI.
 - [ ] Add and commit a reproducible lockfile; use `npm ci` in CI after lockfile generation.
-- [ ] Achieve green CI: typecheck, unit tests, PostgreSQL migrations, maintenance smoke test and production build.
+- [x] Achieve green CI for typecheck, unit tests, PostgreSQL migrations, maintenance smoke test and production build (run #160; commit `1da03cd93366a246bc0963a563f1d2ed4b12b3e5`).
 - [ ] Complete route, environment, secret, schema and service-worker cache inventory.
 - [ ] Run the application locally against disposable PostgreSQL and synthetic family data.
 - [ ] Capture a verified baseline of startup, readiness, session lifecycle and API behavior.
@@ -152,6 +152,7 @@ Evaluate a small, managed container runtime plus managed PostgreSQL in the same 
 
 ### Product increments
 - [ ] Build a structured curriculum map by age band (2–3, 4–5, 6), pillar, skill, prerequisite and learning objective.
+- [x] Add a deterministic, age-adapted Daily Discovery parent dashboard feature with 10 safe parent-child activities across literacy, numeracy, science, creativity, wellbeing, movement and social learning.
 - [ ] Create 10–15 minute guided learning journeys with short segments and natural stopping points.
 - [ ] Add a daily "Little Discovery" that combines one story/question, one playful challenge and one offline activity.
 - [ ] Add adaptive repetition: revisit skills a child finds difficult without labelling or shaming the child.
@@ -246,4 +247,7 @@ Evaluate a small, managed container runtime plus managed PostgreSQL in the same 
 
 ## Change log
 
-- **2026-12-20:** Created living roadmap from the Wave 0 source audit and current implementation review. Recorded current code-level progress separately from runtime verification. Identified CI dependency-resolution failure (Vite 8.4.4 requires esbuild ^0.27 or ^0.28; project root had ^0.25). Updated root esbuild range to ^0.28.0; CI rerun pending.
+- **2026-12-20:** Created living roadmap from the Wave 0 source audit and current implementation review. Recorded current code-level progress separately from runtime verification.
+- **2026-12-20:** Resolved the Vite 8.4.4 / esbuild peer dependency conflict by updating the root esbuild range to `^0.28.0`.
+- **2026-12-20:** Added a deterministic Daily Discovery activity library and parent-dashboard card, with age-specific guidance and safety notes. Added unit tests for date selection, age adaptations, required guidance and immutable source data.
+- **2026-12-20:** GitHub Actions run #160 passed dependency installation, TypeScript typecheck, unit tests, PostgreSQL migrations, maintenance smoke test and production build. This verifies the current CI pipeline on commit `1da03cd93366a246bc0963a563f1d2ed4b12b3e5`; it does not replace real-device, security, legal, staging or production verification.
