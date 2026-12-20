@@ -437,7 +437,7 @@ async function startServer() {
     })
     .filter(Boolean);
   if (!isProduction) {
-    configuredOrigins.push('http://localhost:5173', 'http://127.0.0.1:5173');
+    configuredOrigins.push('http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000', 'http://127.0.0.1:3000');
   }
   const allowedOrigins = new Set(configuredOrigins);
   const maxWebSocketConnections = Math.max(1, Number(process.env.MAX_WEBSOCKET_CONNECTIONS || 100));
