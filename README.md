@@ -12,9 +12,11 @@ A parent-controlled, voice-first learning and storytelling companion for childre
 
 ## Important production restriction
 
-**Production startup is intentionally blocked.** Google's published Gemini API and Google Cloud Generative AI terms prohibit the relevant services from being used by applications directed towards or likely to be accessed by under-18s. Little Light is designed for ages 2–6.
+**Production startup remains gated pending provider eligibility confirmation.** The current code sends runtime requests to Gemini from the backend as part of a child-directed application. Google's published terms apply to use of the service as part of an application, not only to direct browser-to-Gemini calls. Parental controls and prompts are important safeguards but do not, by themselves, amend provider terms. Obtain written confirmation or a contractually approved route before processing real child data.
 
 Do not send real child names, audio, transcripts, family details, or other personal data to Gemini. Do not remove the production startup guard until a provider with written child-directed-use eligibility, required retention approvals, and Nigerian privacy review is selected and implemented.
+
+Roadmap and current progress: `docs/ROADMAP.md`.
 
 See:
 - `docs/AI_PROVIDER_ELIGIBILITY.md`
