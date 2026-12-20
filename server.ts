@@ -423,17 +423,51 @@ async function startServer() {
 
   const server = http.createServer(app);
 
-  // Attach WebSocket server strictly to /ws/live so Vite or other paths are unaffected
-  const wss = new WebSocketServer({ noServer: true });
+  // Restrict browser WebSocket upgrades to known application origins and bounded connections.
+  const configuredOrigins = (process.env.ALLOWED_ORIGINS || process.env.APP_URL || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => {
+      try {
+        return new URL(value).origin;
+      } catch {
+        return '';
+      }
+    })
+    .filter(Boolean);
+  if (!isProduction) {
+    configuredOrigins.push('http://localhost:5173', 'http://127.0.0.1:5173');
+  }
+  const allowedOrigins = new Set(configuredOrigins);
+  const maxWebSocketConnections = Math.max(1, Number(process.env.MAX_WEBSOCKET_CONNECTIONS || 100));
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 256 * 1024,
+    perMessageDeflate: false,
+  });
   server.on('upgrade', (req, socket, head) => {
-    const pathname = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`).pathname;
-    if (pathname === '/ws/live') {
-      wss.handleUpgrade(req, socket, head, (ws) => {
-        wss.emit('connection', ws, req);
-      });
-    } else {
+    let pathname = '';
+    try {
+      pathname = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`).pathname;
+    } catch {
       socket.destroy();
+      return;
     }
+    const origin = req.headers.origin;
+    const originAllowed = typeof origin === 'string' && allowedOrigins.has(origin);
+    if (
+      pathname !== '/ws/live' ||
+      (!originAllowed && (isProduction || Boolean(origin))) ||
+      wss.clients.size >= maxWebSocketConnections
+    ) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit('connection', ws, req);
+    });
   });
 
   wss.on('connection', (ws, req) => {
