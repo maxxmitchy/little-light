@@ -159,7 +159,7 @@ async function startServer() {
   });
 
   // Authenticated Parent Bootstrap
-  app.get('/api/bootstrap', requireAuth, async (req: AuthRequest, res) => {
+  app.get('/api/bootstrap', rateLimit(30), requireAuth, async (req: AuthRequest, res) => {
     try {
       const parent = await getOrCreateParent(
         req.user!.uid,
