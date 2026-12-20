@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   createChildProfile,
   createSafeguardingEvent,
+  exportParentData,
   deleteAllSessionsForParent,
   deleteChildProfile,
   deleteSingleSession,
@@ -252,6 +253,20 @@ async function startServer() {
       res.status(500).json({
         error: error instanceof Error ? error.message : 'Unable to save consent record.',
       });
+    }
+  });
+
+  app.get('/api/parent/export', requireAuth, rateLimit(3), async (req: AuthRequest, res) => {
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const data = await exportParentData(parent.id);
+      const date = new Date().toISOString().slice(0, 10);
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="little-light-data-${date}.json"`);
+      res.json(data);
+    } catch (error) {
+      console.error('[API] Parent data export failed:', error);
+      res.status(500).json({ error: 'Unable to export family data right now.' });
     }
   });
 
