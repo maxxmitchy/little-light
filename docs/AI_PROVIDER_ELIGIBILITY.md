@@ -87,7 +87,6 @@ Until a provider is approved:
 - OpenAI GPT-Live WebSockets: https://developers.openai.com/api/docs/guides/voice-websockets
 - OpenAI GPT-Live session lifecycle: https://developers.openai.com/api/docs/guides/live-conversations
 - OpenAI data residency and regional processing: https://developers.openai.com/api/docs/guides/data-residency
-- OpenAI under-18 API guidance: https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance
 - OpenAI supported countries: https://developers.openai.com/api/docs/supported-countries
 - Nigeria Data Protection Act, 2023: https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf
 
