@@ -23,6 +23,9 @@ export const ParentalConsentFlow: React.FC<ParentalConsentFlowProps> = ({
   const [acceptedSafeguardingPolicy, setAcceptedSafeguardingPolicy] = useState(false);
   const [acceptedProactiveEngagement, setAcceptedProactiveEngagement] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const allChecked =
@@ -31,6 +34,43 @@ export const ParentalConsentFlow: React.FC<ParentalConsentFlowProps> = ({
     acceptedAudioProcessing &&
     acceptedNoRawAudioStorage &&
     acceptedSafeguardingPolicy;
+
+  const handleExportData = async () => {
+    setExportingData(true);
+    setError(null);
+    try {
+      const res = await authFetch('/api/parent/export');
+      if (!res.ok) throw new Error('Unable to export family data.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `little-light-family-data-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to export family data.');
+    } finally {
+      setExportingData(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeletingAccount(true);
+    setError(null);
+    try {
+      const res = await authFetch('/api/parent/delete-account', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Unable to delete parent account.');
+      onSignOut();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete parent account.');
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,6 +230,36 @@ export const ParentalConsentFlow: React.FC<ParentalConsentFlowProps> = ({
             {submitting ? 'Recording Consent...' : 'Confirm Parental Consent & Continue'}
           </button>
         </form>
+
+        <div className="mt-6 pt-5 border-t border-[#EFE7D7] space-y-3">
+          <p className="text-xs font-semibold text-[#5C5145]">Privacy &amp; Account Controls</p>
+          <p className="text-xs leading-relaxed text-[#7A6D5E]">
+            You can export your family data or permanently delete your account even if you have not renewed consent.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={exportingData} onClick={() => void handleExportData()}
+              className="min-h-[42px] px-4 rounded-xl border border-[#DFD4C0] text-xs font-semibold text-[#5C5145] disabled:opacity-45">
+              {exportingData ? 'Preparing Export…' : 'Export Family Data'}
+            </button>
+            {!confirmDeleteAccount ? (
+              <button type="button" onClick={() => setConfirmDeleteAccount(true)}
+                className="min-h-[42px] px-4 rounded-xl border border-[#E7C6BD] bg-[#FDF1EE] text-xs font-semibold text-[#B8412C]">
+                Delete Account
+              </button>
+            ) : (
+              <button type="button" disabled={deletingAccount} onClick={() => void handleDeleteAccount()}
+                className="min-h-[42px] px-4 rounded-xl bg-[#B8412C] text-white text-xs font-semibold disabled:opacity-45">
+                {deletingAccount ? 'Deleting…' : 'Confirm Permanent Deletion'}
+              </button>
+            )}
+            {confirmDeleteAccount && (
+              <button type="button" onClick={() => setConfirmDeleteAccount(false)}
+                className="min-h-[42px] px-4 rounded-xl border border-[#DFD4C0] text-xs font-semibold text-[#5C5145]">
+                Cancel
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
