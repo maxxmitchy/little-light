@@ -134,7 +134,11 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
     let safeguardingFlagged = false;
     let currentTurnSafeguardingFlagged = false;
     let pendingOutputAudio: string[] = [];
+    let pendingOutputAudioBytes = 0;
     let pendingOutputTranscript = '';
+    let audioWindowStartedAt = Date.now();
+    let audioFramesThisWindow = 0;
+    let audioBytesThisWindow = 0;
     let safeguardingCheckPromise: Promise<void> = Promise.resolve();
     let childAudioReceivedSinceTurn = false;
     let currentTurnHadTranscript = false;
@@ -339,6 +343,10 @@ Speak the following calm reassurance gently in your own warm voice, without aski
         transcriptLines.push({ speaker: 'assistant', text: outputTranscriptBuffer.trim() });
         outputTranscriptBuffer = '';
       }
+
+      pendingOutputAudio = [];
+      pendingOutputAudioBytes = 0;
+      pendingOutputTranscript = '';
 
       if (liveSession) {
         try {
@@ -609,6 +617,16 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                   currentTurnHadTranscript = true;
                   assistantTurnInitiatedByServer = false;
                   childInterruptedAssistant = false;
+                  if (inputTranscriptBuffer.length + content.inputTranscription.text.length > 4000) {
+                    safeguardingFlagged = true;
+                    safeSend(clientWs, {
+                      type: 'safeguarding_notice',
+                      caregiverImplicated: false,
+                      message: 'Let us pause our chat for now. Please ask a trusted grown-up to help us continue.',
+                    });
+                    void finalizeSession('safeguarding');
+                    return;
+                  }
                   inputTranscriptBuffer += content.inputTranscription.text;
                   safeSend(clientWs, {
                     type: 'input_transcript',
@@ -617,6 +635,14 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                 }
 
                 if (content.outputTranscription?.text) {
+                  if (pendingOutputTranscript.length + content.outputTranscription.text.length > 8000) {
+                    pendingOutputAudio = [];
+                    pendingOutputAudioBytes = 0;
+                    pendingOutputTranscript = '';
+                    outputTranscriptBuffer = '';
+                    void finalizeSession('output_limit');
+                    return;
+                  }
                   outputTranscriptBuffer += content.outputTranscription.text;
                   pendingOutputTranscript += content.outputTranscription.text;
                 }
@@ -625,7 +651,17 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                   if (part.inlineData?.data) {
                     aiCurrentlySpeaking = true;
                     clearSilenceTimer();
+                    const chunkBytes = part.inlineData.data.length;
+                    if (pendingOutputAudioBytes + chunkBytes > 4 * 1024 * 1024) {
+                      pendingOutputAudio = [];
+                      pendingOutputAudioBytes = 0;
+                      pendingOutputTranscript = '';
+                      outputTranscriptBuffer = '';
+                      void finalizeSession('output_limit');
+                      return;
+                    }
                     pendingOutputAudio.push(part.inlineData.data);
+                    pendingOutputAudioBytes += chunkBytes;
                   }
                 }
 
@@ -665,6 +701,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                         message: 'I could not clearly hear you, so let us pause. Please ask a trusted grown-up to sit with you.',
                       });
                       pendingOutputAudio = [];
+                      pendingOutputAudioBytes = 0;
                       pendingOutputTranscript = '';
                       outputTranscriptBuffer = '';
                       await finalizeSession('safeguarding');
@@ -688,6 +725,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                       safeSend(clientWs, { type: 'turn_complete' });
                     }
                     pendingOutputAudio = [];
+                    pendingOutputAudioBytes = 0;
                     pendingOutputTranscript = '';
                     currentTurnSafeguardingFlagged = false;
                     currentTurnHadTranscript = false;
@@ -775,6 +813,20 @@ Speak the following calm reassurance gently in your own warm voice, without aski
       }
 
       if (msg.type === 'audio' && liveSession && sessionReady) {
+        const now = Date.now();
+        if (now - audioWindowStartedAt >= 1000) {
+          audioWindowStartedAt = now;
+          audioFramesThisWindow = 0;
+          audioBytesThisWindow = 0;
+        }
+        audioFramesThisWindow += 1;
+        audioBytesThisWindow += msg.audio.length;
+        if (audioFramesThisWindow > 20 || audioBytesThisWindow > 256 * 1024) {
+          safeSend(clientWs, { type: 'error', message: 'Audio input rate exceeded the session safety limit.' });
+          void finalizeSession('input_rate_limit');
+          clientWs.close(1008, 'Audio rate limit exceeded');
+          return;
+        }
         childAudioReceivedSinceTurn = true;
         try {
           liveSession.sendRealtimeInput({
