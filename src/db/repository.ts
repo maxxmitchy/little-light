@@ -177,7 +177,7 @@ export async function recordParentalConsent(
         ...input,
       })
       .returning();
-    await logRetentionAction(parentId, 'consent_recorded', `Verifiable parental consent signed by ${input.parentFullName}`);
+    await logRetentionAction(parentId, 'consent_recorded', `Verifiable parental consent policy 1.2 recorded.`);
     return rows[0];
   } catch (error) {
     handleDbError('recordParentalConsent', error);
