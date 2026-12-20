@@ -1,0 +1,90 @@
+# Little Light — AI Provider Eligibility Decision
+
+**Decision date:** 2026-12-20  
+**Audience:** Product, engineering, privacy, and safeguarding  
+**Target users:** Children aged 2–6; Nigeria first, international later
+
+## Executive decision
+
+Do not launch Little Light with Gemini API or Google Cloud Generative AI. Their published terms prohibit using the relevant generative AI services as part of an application directed towards or likely to be accessed by people under 18. Little Light is explicitly child-directed.
+
+A paid Gemini API account, Cloud Run deployment, Vertex AI migration, or additional parental-consent screen does not remove that restriction.
+
+The current Gemini implementation may be used only for development with synthetic test data. The production server now refuses to start while the provider is not cleared.
+
+## Provider review
+
+| Provider / route | Child-directed use position | Data handling requirement | Decision |
+|---|---|---|---|
+| Gemini Developer API | Published Additional Terms prohibit API clients directed to or likely accessed by under-18s | Paid services change data-use terms, not the age restriction | No-go |
+| Google Cloud Vertex AI Generative AI | Google Cloud Generative AI Service Specific Terms contain a similar under-18 restriction | Regional processing does not remove the age restriction | No-go |
+| OpenAI API + Realtime | Services Agreement permits minors with parent/guardian consent; separate under-18 API guidance applies | OpenAI says not to process personal data of children under 13 without approved Zero Data Retention (ZDR) | Candidate, subject to approval |
+| Anthropic API | Anthropic says developers serving minors must follow additional guidelines | Exact product/model eligibility and retention terms require direct verification | Not selected yet |
+| Self-hosted open-weight models | No third-party hosted-model API age clause if inference is genuinely self-hosted; model licence and infrastructure terms still apply | Keep child audio/transcripts in controlled infrastructure; secure storage, backups, and monitoring | Candidate if provider approval fails |
+| Deterministic authored stories | No generative model receives child conversation data | Only collect the minimum data required for parent accounts and progress | Safe interim product mode |
+
+## OpenAI candidate — conditions before any child data
+
+OpenAI is a plausible alternative because its Services Agreement permits minors with parent/guardian consent, and its API guidance explicitly addresses additional safeguards for applications serving minors.
+
+However, the under-18 API guidance says personal data of children under 13 must not be processed without ZDR. ZDR is not an automatic setting: OpenAI documents prior approval and acceptance of additional requirements.
+
+The OpenAI data-controls documentation lists `/v1/realtime` as ZDR-eligible. Nigeria is listed as a supported API country. The documented data-residency regions do not include Nigeria or Africa for Realtime, so cross-border processing remains a material issue.
+
+Before adopting OpenAI:
+1. Obtain written approval for ZDR for the exact API organization and project.
+2. Confirm Realtime is covered by the approved ZDR configuration and all selected models/features are eligible.
+3. Confirm that the intended speech/audio pipeline and any moderation endpoints are also eligible.
+4. Use privacy-preserving stable safety identifiers for each child profile/session as recommended by the API docs.
+5. Do not use stored conversations, hosted conversation state, files, or other endpoints that are not ZDR-eligible for child personal data.
+6. Obtain Nigerian privacy counsel review of cross-border processing, processor terms, retention, and any required transfer safeguards.
+7. Complete child-safety evaluations and independent safeguarding design review before pilot use.
+
+If ZDR is not approved, do not send child personal data to the OpenAI API. Use synthetic data only or select a self-hosted / otherwise contractually eligible provider.
+
+## Voice architecture implications
+
+OpenAI Realtime is technically suitable for speech-to-speech interaction, but is not a drop-in replacement for Gemini Live.
+
+A migration would require:
+- A new provider adapter implementing the existing voice-provider interface.
+- A server-side session bootstrap and short-lived credentials or server-to-server WebSocket connection.
+- Realtime event translation to the existing client protocol.
+- A provider-independent moderation pipeline that does not depend on the conversational model.
+- Audio/transcript buffering and safety-gated playback.
+- A test suite for interruption, barge-in, silence, missing transcription, network loss, session expiry, and safeguarding events.
+- A new cost model based on actual audio input/output usage and concurrency.
+
+Do not start a provider migration by merely swapping an API key or model name.
+
+## Self-hosted alternative
+
+If ZDR approval or contractual suitability cannot be obtained, evaluate a self-hosted stack:
+- A licensed open-weight language model hosted in a selected region.
+- Separate speech-to-text and text-to-speech models with child-appropriate voices.
+- A deterministic rules-based safeguarding layer plus independently evaluated classifiers.
+- No external model API receiving raw child audio or transcripts.
+- Encryption, strict access controls, retention enforcement, and tested backups.
+
+This reduces reliance on third-party model data terms but does not remove the need for child privacy, model-license, safety, security, and operational reviews.
+
+## Interim development policy
+
+Until a provider is approved:
+- Gemini may be used only with fabricated names, synthetic utterances, and synthetic child profiles.
+- Never use real child names, audio, transcripts, parent details, or family context in Gemini testing.
+- Keep production startup blocked.
+- Continue implementing provider-neutral application contracts, deterministic curriculum flows, parent controls, safeguarding records, and infrastructure tests.
+- A demo or staging environment must not be accessible to real children while it uses an ineligible provider.
+
+## Primary references
+
+- Gemini API Additional Terms: https://ai.google.dev/gemini-api/terms
+- Google Cloud Service Specific Terms: https://cloud.google.com/terms/service-terms
+- OpenAI Services Agreement: https://openai.com/policies/services-agreement/
+- OpenAI under-18 API guidance: https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance
+- OpenAI data controls and ZDR eligibility: https://developers.openai.com/api/docs/guides/your-data
+- OpenAI Realtime API: https://developers.openai.com/api/docs/guides/realtime
+- OpenAI supported countries: https://developers.openai.com/api/docs/supported-countries
+
+This is a technical and contractual screening, not legal advice. Obtain written provider confirmation and Nigerian legal review before processing real children's data.
