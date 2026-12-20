@@ -18,7 +18,23 @@ jobs:
   quality:
     name: Typecheck, tests and production build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: littlelight
+          POSTGRES_PASSWORD: littlelight
+          POSTGRES_DB: littlelight
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U littlelight -d littlelight"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://littlelight:littlelight@localhost:5432/littlelight
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,6 +52,12 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      - name: Apply database migrations
+        run: npm run db:migrate
+
+      - name: Maintenance job smoke test
+        run: npm run ops:maintenance
 
       - name: Production build
         run: npm run build
