@@ -54,7 +54,7 @@ export async function checkDatabase(): Promise<void> {
   await pool.query('SELECT 1');
   const migration = await pool.query<{ id: string }>(
     'SELECT id FROM app_migrations WHERE id = $1 LIMIT 1',
-    ['0008_account_deletion_requests.sql'],
+    ['0009_voice_usage_ledger.sql'],
   );
   if (migration.rowCount !== 1) {
     throw new Error('Database migrations are incomplete. Run npm run db:migrate before serving traffic.');
