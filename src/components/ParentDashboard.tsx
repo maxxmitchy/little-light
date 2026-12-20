@@ -30,6 +30,7 @@ import {
   type ChildProfile,
 } from '../shared/types.ts';
 import { LearningLibrarySection } from './LearningLibrarySection.tsx';
+import { getDailyDiscovery } from '../shared/dailyDiscovery.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 import { SafeguardingSection } from './SafeguardingSection.tsx';
 
@@ -128,6 +129,9 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
       null,
     [data.children, selectedChildId],
   );
+
+  const dailyDiscovery = getDailyDiscovery();
+
 
   const flashNotice = (msg: string) => {
     setErrorMessage(null);
@@ -527,6 +531,43 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                 )}
               </div>
             </section>
+
+            {selectedChild && (
+              <section className="rounded-3xl border border-[#D9E6D8] bg-[#F5FAF4] p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-[#47704F]">Today's Little Discovery</p>
+                    <p className="mt-1 text-xs text-[#627565]">A gentle, screen-light activity to enjoy together</p>
+                  </div>
+                  <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-[#47704F]">
+                    {dailyDiscovery.durationMinutes} minutes
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#2C2620]">{dailyDiscovery.title}</h2>
+                  <p className="text-xs font-medium text-[#47704F]">{dailyDiscovery.pillar} · {dailyDiscovery.skill}</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="rounded-2xl bg-white/80 p-4 space-y-2">
+                    <p className="text-xs font-semibold text-[#2C2620]">Try this with {selectedChild.nickname}</p>
+                    <p className="text-sm leading-relaxed text-[#4D5D4F]">{dailyDiscovery.ageAdaptations[getAgeBand(selectedChild.age)]}</p>
+                    <p className="text-xs leading-relaxed text-[#627565]"><strong>What you need:</strong> {dailyDiscovery.materials.join(', ')}</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/80 p-4 space-y-2">
+                    <p className="text-xs font-semibold text-[#2C2620]">A little parent guide</p>
+                    <p className="text-sm leading-relaxed text-[#4D5D4F]">{dailyDiscovery.parentGuide}</p>
+                    <p className="text-xs leading-relaxed text-[#8A5B32]"><strong>Safety note:</strong> {dailyDiscovery.safetyNote}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[11px] text-[#627565]">No AI conversation is needed. Follow your child's interest and stop whenever they are ready.</p>
+                  <button type="button" onClick={() => onTabChange('library')}
+                    className="min-h-[42px] px-4 rounded-xl bg-[#47704F] text-white text-xs font-semibold hover:bg-[#385A3F]">
+                    Explore more learning
+                  </button>
+                </div>
+              </section>
+            )}
 
             {/* Clean Unboxed Overview Metrics */}
             <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
