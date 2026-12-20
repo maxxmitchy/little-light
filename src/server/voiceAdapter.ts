@@ -6,6 +6,7 @@ import {
   type LiveServerMessage,
 } from '@google/genai';
 import type WebSocket from 'ws';
+import { z } from 'zod';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import {
   createConversationSession,
@@ -24,41 +25,23 @@ export interface VoiceProviderAdapter {
   handleClientConnection(clientWs: WebSocket, req: IncomingMessage): void;
 }
 
-interface ClientStartPayload {
-  type: 'start';
-  token: string;
-  childId: number;
-  storyId?: string | null;
-  clientHour?: number;
-  clientDayOfWeek?: number;
-  contextHint?: 'auto' | 'sunday_church' | 'after_school' | 'playful_game' | 'bedtime';
-}
-
-interface ClientAudioPayload {
-  type: 'audio';
-  audio: string; // base64 16kHz 16-bit PCM
-}
-
-interface ClientCardTappedPayload {
-  type: 'card_tapped';
-  cardId: string;
-}
-
-interface ClientSparkTopicPayload {
-  type: 'spark_topic';
-  topic: 'church' | 'school' | 'game' | 'story';
-}
-
-interface ClientEndPayload {
-  type: 'end';
-}
-
-type ClientMessage =
-  | ClientStartPayload
-  | ClientAudioPayload
-  | ClientCardTappedPayload
-  | ClientSparkTopicPayload
-  | ClientEndPayload;
+const clientMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('start'),
+    token: z.string().min(1).max(8192),
+    childId: z.number().int().positive(),
+    storyId: z.string().max(120).nullable().optional(),
+    contextHint: z.enum(['auto', 'sunday_church', 'after_school', 'playful_game', 'bedtime']).optional(),
+  }),
+  z.object({
+    type: z.literal('audio'),
+    audio: z.string().min(1).max(64 * 1024).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  }),
+  z.object({ type: z.literal('card_tapped'), cardId: z.string().min(1).max(80) }),
+  z.object({ type: z.literal('spark_topic'), topic: z.enum(['church', 'school', 'game', 'story']) }),
+  z.object({ type: z.literal('end') }),
+]);
+type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 const SHOW_PICTURE_CARD_TOOL: FunctionDeclaration = {
   name: 'show_picture_card',
@@ -393,13 +376,18 @@ Speak the following calm reassurance gently in your own warm voice, without aski
     };
 
     clientWs.on('message', async (raw) => {
-      let msg: ClientMessage;
+      let parsedMessage: ReturnType<typeof clientMessageSchema.safeParse>;
       try {
-        msg = JSON.parse(raw.toString()) as ClientMessage;
+        parsedMessage = clientMessageSchema.safeParse(JSON.parse(raw.toString()));
       } catch {
         safeSend(clientWs, { type: 'error', message: 'Invalid message format.' });
         return;
       }
+      if (!parsedMessage.success) {
+        safeSend(clientWs, { type: 'error', message: 'Invalid message payload.' });
+        return;
+      }
+      const msg: ClientMessage = parsedMessage.data;
 
       if (msg.type === 'start') {
         if (starting || liveSession) return;
@@ -693,16 +681,6 @@ Speak the following calm reassurance gently in your own warm voice, without aski
       }
 
       if (msg.type === 'audio' && liveSession && sessionReady) {
-        if (
-          typeof msg.audio !== 'string' ||
-          msg.audio.length === 0 ||
-          msg.audio.length > 64 * 1024 ||
-          !/^[A-Za-z0-9+/]+={0,2}$/.test(msg.audio)
-        ) {
-          safeSend(clientWs, { type: 'error', message: 'Invalid or oversized audio frame.' });
-          await finalizeSession('invalid_audio');
-          return;
-        }
         try {
           liveSession.sendRealtimeInput({
             audio: {
