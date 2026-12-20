@@ -230,6 +230,10 @@ async function startServer() {
       res.status(400).json({ error: 'All parental consent confirmations and your full name are required.' });
       return;
     }
+    if (req.user!.email_verified !== true) {
+      res.status(403).json({ error: 'Please verify your account email before recording parental consent.' });
+      return;
+    }
     try {
       const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
       const record = await recordParentalConsent(parent.id, parsed.data);
