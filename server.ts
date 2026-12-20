@@ -99,7 +99,6 @@ const parentSettingsSchema = z.object({
   parentPin: z
     .string()
     .regex(/^\d{4}$/)
-    .nullable()
     .optional(),
 });
 
