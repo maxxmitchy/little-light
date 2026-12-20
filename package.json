@@ -12,7 +12,8 @@
     "lint": "npm run typecheck",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/unit/*.test.ts",
-    "db:migrate": "tsx src/db/migrate.ts"
+    "db:migrate": "tsx src/db/migrate.ts",
+    "ops:maintenance": "tsx src/db/maintenance.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
