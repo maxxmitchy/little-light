@@ -186,7 +186,7 @@ export async function withdrawLatestConsent(parentId: number): Promise<boolean> 
         .from(consentWithdrawals)
         .where(eq(consentWithdrawals.consentRecordId, latest.id))
         .limit(1);
-      if (existing.length) return false;
+      if (existing.length) return true;
 
       await tx.insert(consentWithdrawals).values({
         parentId,
