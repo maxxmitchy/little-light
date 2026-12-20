@@ -670,6 +670,9 @@ Speak the following calm reassurance gently in your own warm voice, without aski
           }, maxMs);
         } catch (error) {
           console.error('[VoiceAdapter] Failed to initialize voice session:', error);
+          if (dbSessionId && parentId && childContext) {
+            await finalizeSession('startup_failed');
+          }
           safeSend(clientWs, {
             type: 'error',
             message:
