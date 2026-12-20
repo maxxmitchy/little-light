@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "little-light",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -46,5 +46,8 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "@types/express": "^4.17.21"
+  },
+  "engines": {
+    "node": ">=22 <23"
   }
 }
