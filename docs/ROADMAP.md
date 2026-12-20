@@ -23,7 +23,7 @@ Success is measured by learning outcomes, parent-child activities completed, age
 | Wave 1 — child safety and session security | Implemented, unverified | 65% | Fail-closed moderation, parent PIN, bounded WebSockets and session controls committed; needs typecheck, tests, adversarial and real-device validation |
 | Wave 2 — privacy, consent and family controls | Partially implemented | 55% | Consent withdrawal, export, deletion and retention paths exist; guardian verification, independent escalation, privacy counsel and end-to-end tests remain |
 | Wave 3 — reliability, cost and operations | Partially implemented | 45% | PostgreSQL migrations, readiness, maintenance and usage ledger exist; CI and backup/restore, deployment, load and monitoring evidence remain |
-| Wave 4 — product learning experience | In progress | 45% | 10 Daily Discoveries plus all 8 Bible stories and 18 character modules now have parent-led, age-adapted practical guides; curriculum map, progress model, reviewed activity breadth and educator validation remain |
+| Wave 4 — product learning experience | In progress | 45% | 10 Daily Discoveries plus all 8 Bible stories and 18 character modules now have parent-led, age-adapted practical guides; a 10-pillar curriculum map with 27 skills and all 10 Daily Discoveries linked is now visible in the parent library; progress model, reviewed activity breadth and educator validation remain |
 | Wave 5 — subscription and growth | Planned | 10% | Pricing and entitlement design, billing, family value reporting and subscription operations |
 | Wave 6 — Nigeria localisation and international readiness | Foundation exists | 15% | Nigeria timezone and language options are represented; local language content/audio QA and country-by-country compliance remain |
 
@@ -154,7 +154,9 @@ Evaluate a small, managed container runtime plus managed PostgreSQL in the same 
 10. **Movement and offline play:** safe movement breaks, dance, sorting household objects, nature walks and parent-led activities.
 
 ### Product increments
-- [ ] Build a structured curriculum map by age band (2–3, 4–5, 6), pillar, skill, prerequisite and learning objective.
+- [x] Build a structured curriculum map across 10 learning pillars, with skill objectives, prerequisites, age-band expectations and observable evidence.
+- [x] Link all 10 current Daily Discovery activities to at least one mapped curriculum skill.
+- [x] Add the curriculum map to the parent learning library, including age-specific expectations and parent-observable evidence.
 - [x] Add structured parent-led learning guides for all 8 existing Bible stories: preparation, child introduction, exact parent wording, sequenced follow-up activity, example, age adaptation, learning outcome and safety note.
 - [x] Add practical parent-led guides for all 18 character modules, including age adaptations and explicit safeguarding/boundary guidance.
 - [x] Update the learning library UI to show guided story follow-ups and practical character activities alongside the existing age-banded narratives and objectives.
@@ -258,7 +260,8 @@ Evaluate a small, managed container runtime plus managed PostgreSQL in the same 
 ## Change log
 
 - **2026-12-20:** Rewrote all 10 Daily Discovery activities as concrete parent-led mini lessons; updated the dashboard lesson presentation and added content-quality regression tests. CI run #167 passed all configured checks.
-- **2026-12-20:** Added complete parent-led learning guides for all 8 Bible stories and 18 character modules; expanded learning library UI and added automated guide coverage/safety tests. Implementation commit `6c96575721f59df68a6fe9fa1f2e3038cb0b1c22`; tests commit `82660166a065c187de0c2a44924264913bed324d`; CI run #170 pending at time of update.
+- **2026-12-20:** Added complete parent-led learning guides for all 8 Bible stories and 18 character modules; expanded learning library UI and added automated guide coverage/safety tests. CI run #173 passed all configured checks.
+- **2026-12-20:** Added a 10-pillar, age-banded curriculum map with 27 skills, prerequisites, observable evidence and parent-facing age expectations. All 10 current Daily Discovery activities are mapped to at least one skill. Added the curriculum map to the parent learning library and automated integrity/coverage tests. CI verification pending.
 - **2026-12-20:** Reviewed AI Studio push `e6cbc52`. Confirmed `api_rate_limits` migration `0004_api_rate_limits.sql` already exists and matches the new Drizzle table; the initial missing-migration concern was not valid. Same-host WebSocket origin handling and structured SQL fallback are retained. CI run #162 passed all configured checks. Flagged disabled Firebase token-revocation checks for a route-sensitive security review.
 - **2026-12-20:** Created living roadmap from the Wave 0 source audit and current implementation review. Recorded current code-level progress separately from runtime verification.
 - **2026-12-20:** Resolved the Vite 8.4.4 / esbuild peer dependency conflict by updating the root esbuild range to `^0.28.0`.
