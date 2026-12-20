@@ -16,30 +16,71 @@ test('daily discovery selection is stable for a calendar date and changes the fo
   assert.notEqual(first.id, next.id);
 });
 
-test('daily discovery offers age-appropriate guidance for every supported age band', () => {
-  const discovery = getDailyDiscovery(new Date(2026, 11, 20));
-  for (const band of ['2-3', '4-5', '6'] as const) {
-    assert.ok(discovery.ageAdaptations[band].length > 10);
+test('daily discovery offers meaningful age-specific guidance for every supported age band', () => {
+  const activities = listDailyDiscoveries();
+  for (const activity of activities) {
+    for (const band of ['2-3', '4-5', '6'] as const) {
+      assert.ok(
+        activity.ageAdaptations[band].trim().length >= 35,
+        `${activity.id} needs actionable guidance for age band ${band}`,
+      );
+    }
   }
   assert.equal(getDailyDiscoveryAgeBand(2), '2-3');
   assert.equal(getDailyDiscoveryAgeBand(4), '4-5');
   assert.equal(getDailyDiscoveryAgeBand(6), '6');
 });
 
-test('activity library has useful parent guidance and safety notes', () => {
+test('every activity is a parent-led mini lesson with concrete instructions', () => {
   const activities = listDailyDiscoveries();
-  assert.ok(activities.length >= 10);
+  assert.equal(activities.length, 10);
+
   for (const activity of activities) {
-    assert.ok(activity.title.length > 0);
-    assert.ok(activity.parentGuide.length > 0);
-    assert.ok(activity.safetyNote.length > 0);
+    assert.ok(activity.title.trim().length >= 8, `${activity.id} needs a clear title`);
+    assert.ok(activity.childIntro.trim().length >= 35, `${activity.id} needs a child-friendly introduction`);
+    assert.ok(activity.parentScript.length >= 3, `${activity.id} needs words the parent can use`);
+    assert.ok(activity.steps.length >= 4, `${activity.id} needs at least four actionable steps`);
+    assert.ok(activity.example.trim().length >= 35, `${activity.id} needs a concrete example`);
+    assert.ok(activity.outcome.trim().length >= 35, `${activity.id} needs a clear learning outcome`);
+    assert.ok(activity.materials.length > 0, `${activity.id} must state what is needed`);
+    assert.ok(activity.parentGuide.trim().length >= 35, `${activity.id} needs useful parent guidance`);
+    assert.ok(activity.safetyNote.trim().length >= 35, `${activity.id} needs a specific safety note`);
     assert.ok(activity.durationMinutes > 0);
   }
 });
 
-test('activity list returns copies rather than exposing mutable source arrays', () => {
+test('activities avoid the vague prompt that triggered the content rewrite', () => {
+  const activities = listDailyDiscoveries();
+  const vaguePhrases = [
+    'ask what made the feeling appear',
+    'choose a safe next step',
+    'follow your child\'s interest',
+  ];
+
+  for (const activity of activities) {
+    const searchable = [
+      activity.title,
+      activity.childIntro,
+      ...activity.parentScript,
+      ...activity.steps,
+      activity.example,
+      ...Object.values(activity.ageAdaptations),
+      activity.outcome,
+    ].join(' ').toLowerCase();
+
+    for (const phrase of vaguePhrases) {
+      assert.equal(searchable.includes(phrase), false, `${activity.id} contains vague wording: ${phrase}`);
+    }
+  }
+});
+
+test('activity list returns deep-enough copies rather than exposing mutable source arrays', () => {
   const first = listDailyDiscoveries();
   first[0].materials.push('mutated');
+  first[0].parentScript.push('mutated');
+  first[0].steps.push('mutated');
   const second = listDailyDiscoveries();
   assert.equal(second[0].materials.includes('mutated'), false);
+  assert.equal(second[0].parentScript.includes('mutated'), false);
+  assert.equal(second[0].steps.includes('mutated'), false);
 });
