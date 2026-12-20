@@ -89,5 +89,8 @@ Until a provider is approved:
 - OpenAI data residency and regional processing: https://developers.openai.com/api/docs/guides/data-residency
 - OpenAI under-18 API guidance: https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance
 - OpenAI supported countries: https://developers.openai.com/api/docs/supported-countries
+- Nigeria Data Protection Act, 2023: https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf
+
+Nigeria's NDPA section 31 requires appropriate mechanisms to verify a child's age and parent/guardian consent. Sections 41–43 govern transfers of personal data outside Nigeria. An email-verified account and a self-declaration are not, by themselves, a completed guardian-verification process.
 
 This is a technical and contractual screening, not legal advice. Obtain written provider confirmation and Nigerian legal review before processing real children's data.
