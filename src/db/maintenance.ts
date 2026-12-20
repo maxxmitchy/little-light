@@ -10,6 +10,23 @@ async function runMaintenance(): Promise<void> {
   try {
     await client.query('BEGIN');
 
+    await client.query(
+      `INSERT INTO voice_usage_ledger (parent_id, session_id, started_at, ended_at, duration_seconds)
+       SELECT
+         parent_id,
+         id,
+         started_at,
+         COALESCE(ended_at, NOW()),
+         CASE
+           WHEN status = 'active' THEN LEAST(3600, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::integer))
+           ELSE GREATEST(duration_seconds, LEAST(3600, GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at))::integer)))
+         END
+       FROM conversation_sessions
+       WHERE started_at >= NOW() - INTERVAL '90 days'
+         AND (status <> 'active' OR (retention_expires_at IS NOT NULL AND retention_expires_at <= NOW()))
+       ON CONFLICT (session_id) DO NOTHING`,
+    );
+
     const expiredSessions = await client.query<{ parent_id: number }>(
       `DELETE FROM conversation_sessions
        WHERE retention_expires_at IS NOT NULL
@@ -36,6 +53,20 @@ async function runMaintenance(): Promise<void> {
            summary_text = 'Session ended after an unexpected service interruption.'
        WHERE status = 'active'
          AND started_at < NOW() - INTERVAL '2 hours'`,
+    );
+
+    await client.query(
+      `INSERT INTO voice_usage_ledger (parent_id, session_id, started_at, ended_at, duration_seconds)
+       SELECT parent_id, id, started_at, COALESCE(ended_at, NOW()),
+         GREATEST(duration_seconds, LEAST(3600, GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at))::integer)))
+       FROM conversation_sessions
+       WHERE status <> 'active'
+         AND started_at >= NOW() - INTERVAL '90 days'
+       ON CONFLICT (session_id) DO NOTHING`,
+    );
+
+    const expiredUsageRows = await client.query(
+      `DELETE FROM voice_usage_ledger WHERE started_at < NOW() - INTERVAL '90 days'`,
     );
 
     const expiredRateBuckets = await client.query(
