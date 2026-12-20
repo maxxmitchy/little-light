@@ -79,7 +79,7 @@ Cloud Run WebSocket connections are stateful on one instance, but subsequent con
 5. Run `npm run db:migrate` as a controlled release step before the new revision receives traffic.
 6. Build and deploy the Cloud Run service with the 60-minute timeout and explicit instance/concurrency caps.
 7. Create a Cloud Run Job for `npm run ops:maintenance`.
-8. Schedule the maintenance job at least daily (15-minute cadence initially for expiry and stale-session cleanup, subject to measured volume).
+8. Schedule the maintenance job every 15 minutes initially to enforce retention, clear rate-limit buckets, close stale sessions, and retry pending account deletions.
 9. Verify `/api/health`, `/api/ready`, authentication, parent PIN, child ownership, retention, and voice reconnect behavior in staging.
 10. Run a database restore drill and rollback rehearsal before production traffic.
 
