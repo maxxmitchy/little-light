@@ -133,6 +133,7 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
 
     let startedAtMs = Date.now();
     let maxDurationTimer: NodeJS.Timeout | null = null;
+    let consentCheckTimer: NodeJS.Timeout | null = null;
     let silenceNudgeTimer: NodeJS.Timeout | null = null;
     let consecutiveSilenceNudges = 0;
     let aiCurrentlySpeaking = false;
@@ -251,6 +252,16 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
 
     const runSafeguardingFlush = async (utterance: string) => {
       if (!utterance.trim() || !parentId || !childContext) return;
+      const activeConsent = await getLatestConsent(parentId);
+      if (!activeConsent || activeConsent.consentVersion !== '1.2') {
+        safeSend(clientWs, {
+          type: 'safeguarding_notice',
+          caregiverImplicated: false,
+          message: 'This conversation is paused. Please ask your parent or guardian to review Little Light settings.',
+        });
+        await finalizeSession('consent_withdrawn');
+        return;
+      }
       const text = utterance.trim();
       transcriptLines.push({ speaker: 'child', text });
       turnCount += 1;
@@ -308,13 +319,28 @@ Speak the following calm reassurance gently in your own warm voice, without aski
         clearTimeout(maxDurationTimer);
         maxDurationTimer = null;
       }
+      if (consentCheckTimer) {
+        clearInterval(consentCheckTimer);
+        consentCheckTimer = null;
+      }
       if (safeguardingCheckTimer) {
         clearTimeout(safeguardingCheckTimer);
         safeguardingCheckTimer = null;
       }
       if (inputTranscriptBuffer.trim()) {
-        await runSafeguardingFlush(inputTranscriptBuffer);
+        const remainingInput = inputTranscriptBuffer;
         inputTranscriptBuffer = '';
+        try {
+          await runSafeguardingFlush(remainingInput);
+        } catch (error) {
+          safeguardingFlagged = true;
+          console.error('[VoiceAdapter] Final safeguarding flush failed:', error);
+          safeSend(clientWs, {
+            type: 'safeguarding_notice',
+            caregiverImplicated: false,
+            message: 'Let us pause our chat for now. Please find a trusted grown-up to sit with you. You have done nothing wrong.',
+          });
+        }
       }
       if (outputTranscriptBuffer.trim()) {
         transcriptLines.push({ speaker: 'assistant', text: outputTranscriptBuffer.trim() });
@@ -471,6 +497,26 @@ Speak the following calm reassurance gently in your own warm voice, without aski
           );
           dbSessionId = dbSession.id;
           startedAtMs = Date.now();
+
+          // Re-check consent during idle periods too, so a withdrawal stops an open voice session promptly.
+          consentCheckTimer = setInterval(() => {
+            if (finalized || !parentId) return;
+            void getLatestConsent(parentId)
+              .then((currentConsent) => {
+                if (!currentConsent || currentConsent.consentVersion !== '1.2') {
+                  safeSend(clientWs, {
+                    type: 'safeguarding_notice',
+                    caregiverImplicated: false,
+                    message: 'This conversation is paused. Please ask your parent or guardian to review Little Light settings.',
+                  });
+                  void finalizeSession('consent_withdrawn');
+                }
+              })
+              .catch((error) => {
+                console.error('[VoiceAdapter] Consent status check failed:', error);
+                void finalizeSession('consent_check_failed');
+              });
+          }, 10_000);
 
           const systemInstruction = conversationAIService.buildSystemInstruction(
             childContext,
