@@ -32,6 +32,7 @@ async function runMaintenance(): Promise<void> {
       `UPDATE conversation_sessions
        SET status = 'abandoned',
            ended_at = NOW(),
+           duration_seconds = LEAST(3600, GREATEST(duration_seconds, EXTRACT(EPOCH FROM (NOW() - started_at))::integer)),
            summary_text = 'Session ended after an unexpected service interruption.'
        WHERE status = 'active'
          AND started_at < NOW() - INTERVAL '2 hours'`,
