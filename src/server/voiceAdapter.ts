@@ -140,7 +140,7 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
     let starting = false;
     let sessionReady = false;
     const startDeadline = setTimeout(() => {
-      if (!starting && !liveSession) {
+      if (!sessionReady) {
         safeSend(clientWs, { type: 'error', code: 'START_TIMEOUT', message: 'Please reconnect and ask a parent to start the session again.' });
         clientWs.close(1008, 'Start timeout');
       }
@@ -760,6 +760,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
     });
 
     clientWs.on('close', () => {
+      clearTimeout(startDeadline);
       if (!finalized) {
         void finalizeSession('client_disconnected');
       }
