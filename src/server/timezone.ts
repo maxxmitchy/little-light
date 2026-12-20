@@ -18,3 +18,20 @@ export function getMomentInTimeZone(
   }
   return { dayOfWeek, hour };
 }
+
+export function isWithinAllowedHours(
+  hour: number,
+  allowedStartHour: number,
+  allowedEndHour: number,
+): boolean {
+  if (
+    !Number.isInteger(hour) || hour < 0 || hour > 23 ||
+    !Number.isInteger(allowedStartHour) || allowedStartHour < 0 || allowedStartHour > 23 ||
+    !Number.isInteger(allowedEndHour) || allowedEndHour < 0 || allowedEndHour > 23
+  ) {
+    return false;
+  }
+  return allowedStartHour <= allowedEndHour
+    ? hour >= allowedStartHour && hour < allowedEndHour
+    : hour >= allowedStartHour || hour < allowedEndHour;
+}
