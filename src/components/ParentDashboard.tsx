@@ -1332,7 +1332,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                 <div className="pt-3 border-t border-[#EFE7D7] space-y-2.5">
                   <p className="text-xs font-semibold text-[#8C3727]">Withdraw Parental Consent</p>
                   <p className="text-xs leading-relaxed text-[#63584B]">
-                    Withdrawing consent immediately blocks new child sessions, closes active sessions, and deletes child profiles and conversation summaries. Safeguarding records required for protection and accountability may be retained without the child profile link where legally permitted.
+                    Withdrawing consent immediately blocks new child sessions, closes active sessions, and deletes child profiles and conversation summaries. A limited 90-day voice-usage record (no audio or transcript) is retained for security and cost accounting. Safeguarding records may be retained separately where legally permitted; their final retention schedule must be published before production.
                   </p>
                   {!confirmConsentWithdrawal ? (
                     <button
@@ -1440,7 +1440,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
               <div className="pt-4 border-t border-[#EFE7D7] space-y-3">
                 <p className="text-xs font-semibold text-[#B8412C]">Permanently Delete Parent Account</p>
                 <p className="text-xs leading-relaxed text-[#63584B]">
-                  This permanently deletes your parent account, child profiles, consent records, conversation summaries, safeguarding records, and related family data. You must have signed in again within the last five minutes to confirm.
+                  This permanently deletes your parent account, child profiles, consent records, conversation summaries, safeguarding records, and voice-usage history. A minimal pseudonymous deletion receipt may be retained for up to 365 days. You must have signed in again within the last five minutes to confirm.
                 </p>
                 {!confirmAccountDeletion ? (
                   <button
