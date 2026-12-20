@@ -1317,7 +1317,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                 <div className="pt-3 border-t border-[#EFE7D7] space-y-2.5">
                   <p className="text-xs font-semibold text-[#2C2620]">Export Family Data</p>
                   <p className="text-xs leading-relaxed text-[#63584B]">
-                    Download your parent settings, child profiles, consent history, conversation summaries, safeguarding records, and retention audit history.
+                    Download your parent settings, child profiles, consent history, conversation summaries, safeguarding records, voice usage, and retention audit history.
                   </p>
                   <button
                     type="button"
