@@ -1,7 +1,7 @@
 # Little Light — Product & Production Roadmap
 
 **Living document:** update this file whenever a roadmap item changes.
-**Last reviewed:** 2026-12-20
+**Last reviewed:** 2026-12-20 (after AI Studio push `e6cbc52`)
 **Repository:** https://github.com/maxxmitchy/little-light
 **Initial market:** Nigeria
 **Expansion:** International, after localisation and compliance review
@@ -48,6 +48,8 @@ These estimates are planning estimates based on repository source review, not au
 - [ ] Add and commit a reproducible lockfile; use `npm ci` in CI after lockfile generation.
 - [x] Achieve green CI for typecheck, unit tests, PostgreSQL migrations, maintenance smoke test and production build (run #160; commit `1da03cd93366a246bc0963a563f1d2ed4b12b3e5`).
 - [ ] Complete route, environment, secret, schema and service-worker cache inventory.
+- [x] Review AI Studio push `e6cbc52`: same-host WebSocket origin support and SQL environment fallback are retained; rate-limit table schema matches existing migration `0004_api_rate_limits.sql`.
+- [x] Verify CI run #162 on `e6cbc52` passed dependency installation, typecheck, unit tests, PostgreSQL migrations, maintenance smoke test and production build.
 - [ ] Run the application locally against disposable PostgreSQL and synthetic family data.
 - [ ] Capture a verified baseline of startup, readiness, session lifecycle and API behavior.
 - [ ] Finalise cost comparison using actual regional quotes and a monthly spend ceiling.
@@ -78,6 +80,7 @@ These estimates are planning estimates based on repository source review, not au
 - [ ] Verify audio is never played before required safety checks complete.
 - [ ] Add tests for provider timeout, disconnect, malformed audio, oversized input, backpressure and session cleanup.
 - [ ] Add tests for PIN lockout, consent revocation during a live session, timezone boundaries and overnight permitted hours.
+- [ ] Revisit Firebase token-revocation policy: AI Studio changed `verifyIdToken(token, true)` to `verifyIdToken(token)` in API and voice authentication. This restores normal signature/expiry validation but no longer checks whether a token was revoked; decide and test a route-sensitive policy, especially for child voice starts and account deletion.
 - [ ] Implement independent safeguarding escalation to a named, trained human owner or contracted safeguarding service. Protected database records are **not** a human escalation.
 - [ ] Define urgent-risk response, response-time expectations, coverage hours, referral pathways and incident handling.
 - [ ] Conduct child-safety specialist review and age-appropriate usability testing with parent/guardian oversight.
@@ -247,6 +250,7 @@ Evaluate a small, managed container runtime plus managed PostgreSQL in the same 
 
 ## Change log
 
+- **2026-12-20:** Reviewed AI Studio push `e6cbc52`. Confirmed `api_rate_limits` migration `0004_api_rate_limits.sql` already exists and matches the new Drizzle table; the initial missing-migration concern was not valid. Same-host WebSocket origin handling and structured SQL fallback are retained. CI run #162 passed all configured checks. Flagged disabled Firebase token-revocation checks for a route-sensitive security review.
 - **2026-12-20:** Created living roadmap from the Wave 0 source audit and current implementation review. Recorded current code-level progress separately from runtime verification.
 - **2026-12-20:** Resolved the Vite 8.4.4 / esbuild peer dependency conflict by updating the root esbuild range to `^0.28.0`.
 - **2026-12-20:** Added a deterministic Daily Discovery activity library and parent-dashboard card, with age-specific guidance and safety notes. Added unit tests for date selection, age adaptations, required guidance and immutable source data.
