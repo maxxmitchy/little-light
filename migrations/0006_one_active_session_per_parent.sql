@@ -6,6 +6,7 @@ WITH ranked_active AS (
 UPDATE conversation_sessions AS sessions
 SET status = 'abandoned',
     ended_at = NOW(),
+    duration_seconds = LEAST(3600, GREATEST(sessions.duration_seconds, EXTRACT(EPOCH FROM (NOW() - sessions.started_at))::integer)),
     summary_text = 'Session closed during production safety migration.'
 FROM ranked_active
 WHERE sessions.id = ranked_active.id AND ranked_active.position > 1;
