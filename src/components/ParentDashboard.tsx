@@ -113,6 +113,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   const [storeMemory, setStoreMemory] = useState(data.parent.storeLongTermMemory);
   const [pushEnabled, setPushEnabled] = useState(data.parent.pushNotificationsEnabled);
   const [pinDraft, setPinDraft] = useState('');
+  const [timezoneDraft, setTimezoneDraft] = useState(data.parent.timezone || 'Africa/Lagos');
   const [savingSettings, setSavingSettings] = useState(false);
   const [confirmPurge, setConfirmPurge] = useState(false);
 
@@ -1064,7 +1065,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                 <p className="text-xs leading-relaxed text-[#63584B]">
                   {data.parent.hasParentPin
                     ? 'A 4-digit Parent PIN is active. Returning from Child Mode requires entering your PIN.'
-                    : 'Set an optional 4-digit PIN so young children cannot leave Child Mode by accident.'}
+                    : 'A 4-digit PIN is required before a child can start a voice conversation.'}
                 </p>
                 <div className="flex items-center gap-2">
                   <input
@@ -1089,17 +1090,34 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                     Save PIN
                   </button>
                 </div>
-                {data.parent.hasParentPin && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleUpdateParentSettings({ parentPin: null }, 'Parent PIN removed; press-and-hold exit enabled.')
-                    }
-                    className="text-xs font-semibold text-[#B8412C] hover:underline"
-                  >
-                    Remove PIN (use press-and-hold instead)
-                  </button>
-                )}
+
+              </section>
+
+              <section className="rounded-3xl border border-[#E8DFCE] bg-[#FFFDF9] p-6 space-y-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#2C2620]">
+                  <Clock className="h-4 w-4 text-[#D98218]" />
+                  <span>Family Timezone</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#63584B]">
+                  Little Light uses this timezone on the server to enforce your child’s allowed conversation hours.
+                </p>
+                <input
+                  type="text"
+                  value={timezoneDraft}
+                  onChange={(e) => setTimezoneDraft(e.target.value)}
+                  placeholder="Africa/Lagos"
+                  maxLength={64}
+                  className="w-full min-h-[46px] rounded-2xl border border-[#DFD4C0] bg-[#FAF6EE] px-4 text-sm"
+                />
+                <button
+                  type="button"
+                  disabled={!timezoneDraft.trim() || savingSettings}
+                  onClick={() => void handleUpdateParentSettings({ timezone: timezoneDraft.trim() }, 'Family timezone updated.')}
+                  className="min-h-[44px] px-4 rounded-2xl bg-[#2C2620] text-[#FAF6EE] text-xs font-semibold disabled:opacity-45"
+                >
+                  Save Timezone
+                </button>
+                <p className="text-[11px] text-[#7A6D5E]">Use an IANA name, such as Africa/Lagos, Europe/London, or America/New_York.</p>
               </section>
 
               <section className="rounded-3xl border border-[#E8DFCE] bg-[#FFFDF9] p-6 space-y-4">
