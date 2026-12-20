@@ -15,6 +15,7 @@ export interface ParentAccount {
   uid: string;
   email: string;
   displayName: string;
+  timezone: string;
   hasParentPin: boolean;
   dataRetentionDays: number;
   storeLongTermMemory: boolean;
