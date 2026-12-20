@@ -6,6 +6,7 @@ import {
   consentRecords,
   consentWithdrawals,
   accountDeletionRequests,
+  voiceUsageLedger,
   conversationSessions,
   dataRetentionLogs,
   parents,
@@ -469,6 +470,7 @@ export async function deleteChildProfile(parentId: number, childId: number) {
   try {
     const child = await getOwnedChild(parentId, childId);
     if (!child) return false;
+    await preserveVoiceUsageForSessions(parentId, childId);
     await db
       .delete(childProfiles)
       .where(and(eq(childProfiles.id, childId), eq(childProfiles.parentId, parentId)));
@@ -482,24 +484,80 @@ export async function deleteChildProfile(parentId: number, childId: number) {
 export async function getParentVoiceUsageLast24Hours(parentId: number): Promise<number> {
   try {
     const result = await pool.query<{ used_seconds: string | number }>(
-      `SELECT COALESCE(
-         SUM(
-           CASE
-             WHEN status = 'active' THEN EXTRACT(EPOCH FROM (NOW() - started_at))
-             ELSE duration_seconds
-           END
-         ),
-         0
-       ) AS used_seconds
-       FROM conversation_sessions
-       WHERE parent_id = $1
-         AND started_at >= NOW() - INTERVAL '24 hours'`,
+      `SELECT
+         COALESCE((
+           SELECT SUM(duration_seconds)
+           FROM voice_usage_ledger
+           WHERE parent_id = $1
+             AND started_at >= NOW() - INTERVAL '24 hours'
+         ), 0)
+         +
+         COALESCE((
+           SELECT SUM(LEAST(3600, EXTRACT(EPOCH FROM (NOW() - started_at))::integer))
+           FROM conversation_sessions
+           WHERE parent_id = $1
+             AND status = 'active'
+             AND started_at >= NOW() - INTERVAL '24 hours'
+         ), 0) AS used_seconds`,
       [parentId],
     );
     return Math.max(0, Math.floor(Number(result.rows[0]?.used_seconds ?? 0)));
   } catch (error) {
     handleDbError('getParentVoiceUsageLast24Hours', error);
   }
+}
+
+export async function recordVoiceUsage(
+  parentId: number,
+  sessionId: number,
+  startedAt: Date,
+  endedAt: Date,
+  durationSeconds: number,
+): Promise<void> {
+  try {
+    await db.insert(voiceUsageLedger).values({
+      parentId,
+      sessionId,
+      startedAt,
+      endedAt,
+      durationSeconds: Math.max(0, Math.min(3600, Math.floor(durationSeconds))),
+    }).onConflictDoNothing({ target: voiceUsageLedger.sessionId });
+  } catch (error) {
+    handleDbError('recordVoiceUsage', error);
+  }
+}
+
+async function preserveVoiceUsageForSessions(
+  parentId: number,
+  childId?: number,
+  sessionId?: number,
+): Promise<void> {
+  const filters = ['parent_id = $1', "started_at >= NOW() - INTERVAL '90 days'"];
+  const values: number[] = [parentId];
+  if (childId !== undefined) {
+    values.push(childId);
+    filters.push(`child_id = $${values.length}`);
+  }
+  if (sessionId !== undefined) {
+    values.push(sessionId);
+    filters.push(`id = $${values.length}`);
+  }
+  await pool.query(
+    `INSERT INTO voice_usage_ledger (parent_id, session_id, started_at, ended_at, duration_seconds)
+     SELECT
+       parent_id,
+       id,
+       started_at,
+       COALESCE(ended_at, NOW()),
+       CASE
+         WHEN status = 'active' THEN LEAST(3600, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::integer))
+         ELSE GREATEST(duration_seconds, LEAST(3600, GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at))::integer)))
+       END
+     FROM conversation_sessions
+     WHERE ${filters.join(' AND ')}
+     ON CONFLICT (session_id) DO NOTHING`,
+    values,
+  );
 }
 
 export async function createConversationSession(
@@ -524,6 +582,7 @@ export async function createConversationSession(
         eq(conversationSessions.status, 'active'),
         lt(conversationSessions.startedAt, staleBefore),
       ));
+    await preserveVoiceUsageForSessions(parentId);
 
     const expiresAt = new Date(now.getTime() + retentionDays * 24 * 60 * 60 * 1000);
     const rows = await db
@@ -612,6 +671,7 @@ export async function listSessionsForParent(parentId: number) {
 
 export async function deleteSingleSession(parentId: number, sessionId: number) {
   try {
+    await preserveVoiceUsageForSessions(parentId, undefined, sessionId);
     const deleted = await db
       .delete(conversationSessions)
       .where(and(eq(conversationSessions.id, sessionId), eq(conversationSessions.parentId, parentId)))
@@ -631,6 +691,7 @@ export async function deleteAllSessionsForParent(parentId: number, childId?: num
     const condition = childId
       ? and(eq(conversationSessions.parentId, parentId), eq(conversationSessions.childId, childId))
       : eq(conversationSessions.parentId, parentId);
+    await preserveVoiceUsageForSessions(parentId, childId);
     const deleted = await db.delete(conversationSessions).where(condition).returning();
     await logRetentionAction(
       parentId,
