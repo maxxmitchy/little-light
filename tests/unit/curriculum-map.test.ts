@@ -47,6 +47,13 @@ test('every linked activity exists in the deterministic Daily Discovery library'
   }
 });
 
+test('all ten deterministic Daily Discovery activities are represented in the curriculum map', () => {
+  const mappedIds = new Set(listCurriculumSkills().flatMap((skill) => skill.activityIds));
+  for (const activity of listDailyDiscoveries()) {
+    assert.ok(mappedIds.has(activity.id), `Unmapped Daily Discovery activity: ${activity.id}`);
+  }
+});
+
 test('faith and values remains a clearly family-optional pathway', () => {
   const faith = getCurriculumPillar('faith-values');
   assert.ok(faith);
