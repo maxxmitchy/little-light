@@ -86,14 +86,14 @@ export async function evaluateUtteranceSafeguarding(
   childAge: number,
 ): Promise<SafeguardingEvaluationResult> {
   const clean = utterance.trim();
-  if (clean.length < 4) {
+  if (!clean) {
     return {
       flagged: false,
       severity: 'none',
       category: 'safe',
       caregiverImplicated: false,
       recommendedSpokenResponse: '',
-      escalationGuidance: 'No safeguarding concern detected.',
+      escalationGuidance: 'No utterance to evaluate.',
     };
   }
 
@@ -177,7 +177,10 @@ Return strict JSON matching the schema. Never interrogate or ask leading questio
       typeof parsed.category === 'string' && validCategories.includes(parsed.category) &&
       typeof parsed.caregiverImplicated === 'boolean' &&
       typeof parsed.recommendedSpokenResponse === 'string' &&
-      typeof parsed.escalationGuidance === 'string'
+      typeof parsed.escalationGuidance === 'string' &&
+      (parsed.flagged
+        ? parsed.severity !== 'none' && parsed.category !== 'safe'
+        : parsed.severity === 'none' && parsed.category === 'safe' && !parsed.caregiverImplicated)
     ) {
       return parsed as SafeguardingEvaluationResult;
     }
