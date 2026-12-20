@@ -324,12 +324,25 @@ Speak the following calm reassurance gently in your own warm voice, without aski
 
       if (parentId && dbSessionId && childContext) {
         const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtMs) / 1000));
+        let summary = {
+          summaryText: safeguardingFlagged
+            ? 'This conversation was paused so a trusted grown-up can support the child.'
+            : 'This conversation has ended.',
+          topicsExplored: [] as string[],
+          positiveThemes: [] as string[],
+          suggestedActivity: 'Spend a little time talking or reading together with a trusted grown-up.',
+        };
         try {
-          const summary = await conversationAIService.generateSessionSummary(
+          summary = await conversationAIService.generateSessionSummary(
             childContext,
             transcriptLines,
             safeguardingFlagged,
           );
+        } catch (err) {
+          // Summary generation is optional; it must never prevent durable session closure.
+          console.error('[VoiceAdapter] Session summary generation failed:', err);
+        }
+        try {
           await finalizeConversationSession(parentId, dbSessionId, {
             status: reason === 'safeguarding' ? 'safeguarding_paused' : 'ended',
             durationSeconds,
@@ -347,8 +360,8 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             summary,
           });
         } catch (err) {
-          console.error('[VoiceAdapter] Failed to finalize session:', err);
-          safeSend(clientWs, { type: 'ended', reason, sessionId: dbSessionId });
+          console.error('[VoiceAdapter] Failed to persist finalized session:', err);
+          safeSend(clientWs, { type: 'ended', reason, sessionId: dbSessionId, summary });
         }
       } else {
         safeSend(clientWs, { type: 'ended', reason });
@@ -582,6 +595,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                     } else {
                       pendingOutputAudio = [];
                       pendingOutputTranscript = '';
+                      safeSend(clientWs, { type: 'turn_complete' });
                     }
                     pendingOutputAudio = [];
                     pendingOutputTranscript = '';
