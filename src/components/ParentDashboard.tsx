@@ -31,6 +31,7 @@ import {
 } from '../shared/types.ts';
 import { LearningLibrarySection } from './LearningLibrarySection.tsx';
 import { CurriculumMapSection } from './CurriculumMapSection.tsx';
+import { GuidedJourneysSection } from './GuidedJourneysSection.tsx';
 import { getDailyDiscovery } from '../shared/dailyDiscovery.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 import { SafeguardingSection } from './SafeguardingSection.tsx';
@@ -1159,6 +1160,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
         {activeTab === 'library' && (
           <div className="space-y-8">
             <CurriculumMapSection ageBand={selectedChild ? getAgeBand(selectedChild.age) : '4-5'} />
+            <GuidedJourneysSection ageBand={selectedChild ? getAgeBand(selectedChild.age) : '4-5'} />
             <LearningLibrarySection
               defaultAgeBand={selectedChild ? getAgeBand(selectedChild.age) : '4-5'}
               canLaunchStory={Boolean(selectedChild)}
