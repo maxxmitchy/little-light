@@ -44,7 +44,7 @@ If ZDR is not approved, do not send child personal data to the OpenAI API. Use s
 
 ## Voice architecture implications
 
-OpenAI Realtime is technically suitable for speech-to-speech interaction, but is not a drop-in replacement for Gemini Live.
+OpenAI GPT-Live is technically suitable for speech-to-speech interaction, but is not a drop-in replacement for Gemini Live.
 
 A migration would require:
 - A new provider adapter implementing the existing voice-provider interface.
@@ -84,7 +84,8 @@ Until a provider is approved:
 - OpenAI Terms of Use: https://openai.com/policies/row-terms-of-use/
 - OpenAI under-18 API guidance: https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance
 - OpenAI data controls and ZDR eligibility: https://developers.openai.com/api/docs/guides/your-data
-- OpenAI Realtime API: https://developers.openai.com/api/docs/guides/realtime
+- OpenAI GPT-Live WebSockets: https://developers.openai.com/api/docs/guides/voice-websockets
+- OpenAI GPT-Live session lifecycle: https://developers.openai.com/api/docs/guides/live-conversations
 - OpenAI data residency and regional processing: https://developers.openai.com/api/docs/guides/data-residency
 - OpenAI under-18 API guidance: https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance
 - OpenAI supported countries: https://developers.openai.com/api/docs/supported-countries
