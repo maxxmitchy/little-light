@@ -359,15 +359,17 @@ Speak the following calm reassurance gently in your own warm voice, without aski
           positiveThemes: [] as string[],
           suggestedActivity: 'Spend a little time talking or reading together with a trusted grown-up.',
         };
-        try {
-          summary = await conversationAIService.generateSessionSummary(
-            childContext,
-            transcriptLines,
-            safeguardingFlagged,
-          );
-        } catch (err) {
-          // Summary generation is optional; it must never prevent durable session closure.
-          console.error('[VoiceAdapter] Session summary generation failed:', err);
+        if (!safeguardingFlagged && reason !== 'consent_withdrawn' && reason !== 'safeguarding' && reason !== 'startup_failed') {
+          try {
+            summary = await conversationAIService.generateSessionSummary(
+              childContext,
+              transcriptLines,
+              safeguardingFlagged,
+            );
+          } catch (err) {
+            // Summary generation is optional; it must never prevent durable session closure.
+            console.error('[VoiceAdapter] Session summary generation failed:', err);
+          }
         }
         try {
           await finalizeConversationSession(parentId, dbSessionId, {
