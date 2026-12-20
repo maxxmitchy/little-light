@@ -108,13 +108,13 @@ export const ParentalConsentFlow: React.FC<ParentalConsentFlowProps> = ({
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#4B7A5A]">
               <ShieldCheck className="h-4 w-4" />
-              <span>Verifiable Parental Consent</span>
+              <span>Parental Consent & Safety</span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#2C2620]">
               Before your child talks with Little Light
             </h1>
             <p className="text-sm text-[#63584B]">
-              Signed in as {email}. Please review and confirm our child safety and privacy commitments.
+              Signed in as {email}. Please review and confirm these commitments. Email verification confirms control of this account, but does not by itself verify legal guardianship. Additional guardian verification is required before production access.
             </p>
           </div>
           <button
@@ -160,7 +160,7 @@ export const ParentalConsentFlow: React.FC<ParentalConsentFlowProps> = ({
                 className="mt-1 h-5 w-5 rounded border-[#CBBBA3] accent-[#D98218] shrink-0"
               />
               <span className="text-sm leading-relaxed text-[#433A31]">
-                I confirm that I am the parent or legal guardian of the child (aged 2–6) who will use Little Light.
+                I declare that I am the parent or legal guardian of the child (aged 2–6) who will use Little Light. I understand that this development build still requires an additional guardian-verification step before production access.
               </span>
             </label>
 
