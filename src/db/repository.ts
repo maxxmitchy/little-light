@@ -352,7 +352,10 @@ export async function exportParentData(parentId: number) {
         escalationStatus: safeguardingEvents.escalationStatus,
         createdAt: safeguardingEvents.createdAt,
       }).from(safeguardingEvents)
-        .where(eq(safeguardingEvents.parentId, parentId))
+        .where(and(
+          eq(safeguardingEvents.parentId, parentId),
+          eq(safeguardingEvents.caregiverImplicated, false),
+        ))
         .orderBy(desc(safeguardingEvents.createdAt)),
       db.select().from(dataRetentionLogs)
         .where(eq(dataRetentionLogs.parentId, parentId))
@@ -785,21 +788,14 @@ export async function listSafeguardingEventsForParent(parentId: number) {
       })
       .from(safeguardingEvents)
       .leftJoin(childProfiles, eq(safeguardingEvents.childId, childProfiles.id))
-      .where(eq(safeguardingEvents.parentId, parentId))
+      .where(and(
+        eq(safeguardingEvents.parentId, parentId),
+        eq(safeguardingEvents.caregiverImplicated, false),
+      ))
       .orderBy(desc(safeguardingEvents.createdAt))
       .limit(30);
 
-    // Crucial safeguarding rule (Section 11): when a caregiver may be implicated,
-    // never expose raw child disclosure wording in the caregiver-visible dashboard.
-    return rows.map((row) =>
-      row.caregiverImplicated
-        ? {
-            ...row,
-            triggerSummary:
-              'Safeguarding protocol activated with protected escalation handling. Raw details are withheld to protect child safety.',
-          }
-        : row,
-    );
+    // Caregiver-implicated records are protected from the standard parent dashboard.
   } catch (error) {
     handleDbError('listSafeguardingEventsForParent', error);
   }
