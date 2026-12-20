@@ -274,6 +274,10 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
       if (evaluation.flagged) {
         safeguardingFlagged = true;
         currentTurnSafeguardingFlagged = true;
+        // Never retain or release the conversational model's response to a flagged turn.
+        outputTranscriptBuffer = '';
+        pendingOutputTranscript = '';
+        pendingOutputAudio = [];
         await createSafeguardingEvent(parentId, {
           childId,
           sessionId: dbSessionId,
@@ -307,8 +311,12 @@ Speak the following calm reassurance gently in your own warm voice, without aski
           message: evaluation.recommendedSpokenResponse,
         });
 
-        if (evaluation.category === 'classifier_unavailable') {
-          // Do not keep a child session running when the independent safety check is unavailable.
+        if (
+          evaluation.category === 'classifier_unavailable' ||
+          evaluation.severity === 'critical' ||
+          evaluation.severity === 'high'
+        ) {
+          // High-risk disclosures and any loss of the independent safety layer pause the session.
           await finalizeSession('safeguarding');
         }
       }
@@ -667,6 +675,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                       });
                       pendingOutputAudio = [];
                       pendingOutputTranscript = '';
+                      outputTranscriptBuffer = '';
                       await finalizeSession('safeguarding');
                       return;
                     }
@@ -679,10 +688,12 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                         safeSend(clientWs, { type: 'output_transcript', text: pendingOutputTranscript.trim() });
                         transcriptLines.push({ speaker: 'assistant', text: pendingOutputTranscript.trim() });
                       }
+                      outputTranscriptBuffer = '';
                       safeSend(clientWs, { type: 'turn_complete' });
                     } else {
                       pendingOutputAudio = [];
                       pendingOutputTranscript = '';
+                      outputTranscriptBuffer = '';
                       safeSend(clientWs, { type: 'turn_complete' });
                     }
                     pendingOutputAudio = [];
