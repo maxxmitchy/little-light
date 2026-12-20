@@ -31,9 +31,9 @@ This document distinguishes source-confirmed findings from items that still requ
 9. `src/server/voiceAdapter.ts`: audio payloads are accepted without visible base64/PCM size validation or per-connection throughput limits. Validate message shape, byte size, audio cadence, and session state before forwarding to Gemini.
 10. `src/db/index.ts`: the PostgreSQL pool is configured from four discrete `SQL_*` environment variables, has no explicit SSL policy, idle timeout, max lifetime, or shutdown handling. Production should use a validated `DATABASE_URL` contract (or a documented structured alternative), TLS where required, pool lifecycle handling, and readiness checks.
 11. `src/db/repository.ts`: session rows carry `retentionExpiresAt`, and parent settings expose retention days, but no scheduled deletion/retention worker was found in the reviewed files. Expiry metadata alone does not enforce deletion.
-12. `package.json`: scripts include dev/build/start/preview/clean/lint, but no test, coverage, typecheck separation, or migration scripts were present. Add automated tests and reproducible database migrations.
-13. `.env.example`: it documents only `GEMINI_API_KEY` and `APP_URL`, while the database layer requires `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_DB_NAME`. The deployment environment contract is incomplete.
-14. `/api/health` reports `ok` without checking database readiness or other critical dependencies. Add liveness and readiness probes with safe, non-sensitive diagnostics.
+12. Initial audit found no test or migration commands. The repository now has separate typecheck/test/migration scripts and a Node test suite; execution evidence is still pending.
+13. Initial audit found an incomplete environment contract. `.env.example` now documents DATABASE_URL, legacy SQL settings, SSL, origins, pool sizing, and WebSocket limits; production values still need to be configured in Secret Manager.
+14. `/api/health` remains a liveness probe; `/api/ready` now checks database connectivity and the required migration version. AI provider readiness remains blocked by the contractual eligibility decision.
 15. Server errors in several API routes return `error.message` to clients. Normalize public errors and retain detailed diagnostics only in structured server logs.
 
 ### Medium — security, privacy, and product quality
@@ -46,7 +46,7 @@ This document distinguishes source-confirmed findings from items that still requ
 21. PWA caching should be reviewed to ensure no personalized API responses, child transcripts, or parent dashboard data are cached by the service worker.
 22. The current timezone and locale design is not yet suitable for a Nigerian-first launch with later international expansion. Store an IANA timezone per family and keep locale, language, timezone, and region as separate settings.
 23. The model identifiers and SDK request shapes used by the conversation, Live API, and safeguarding services must be checked against the exact Gemini Developer API models and SDK version enabled for the production project. Do not infer availability from a successful build.
-24. No README or deployment runbook was found at the repository root. Add setup, secrets, migration, deploy, rollback, incident response, and data recovery instructions.
+24. A README, deployment architecture evaluation, and AI provider eligibility decision have now been added. A full incident-response and rollback runbook still needs staging validation.
 
 ## Architecture and deployment evaluation
 
@@ -157,3 +157,29 @@ Before connecting any provider to real children:
 - Test moderation, disclosure handling, refusal behavior, session closure, and parent controls using synthetic data first.
 
 Do not send real children's voices, transcripts, names, family details, or other personal data to Gemini or an unapproved alternative provider.
+
+
+## Implementation update — 2026-12-20
+
+The following changes have been committed directly to the default branch after the initial source review. They are code changes, not yet runtime-verified:
+
+- Safeguarding classifier errors and malformed output now produce an explicit critical unknown-risk result; high/critical events and classifier outages pause sessions.
+- Generated voice audio and output transcription are buffered until the complete available child transcript is checked. Missing transcripts after a detected interruption are treated as an unknown-risk condition and generated output is withheld.
+- Child Mode requires a configured parent PIN; missing PIN verification fails closed; PIN attempts are serialized and locked for 15 minutes after five failures.
+- The voice session boundary checks for a configured parent PIN and current consent, not just the UI.
+- WebSocket origins, connection count, message schema, payload size, and startup deadline are bounded.
+- API rate limits are stored in PostgreSQL so they work across service instances.
+- Child allowed hours are calculated server-side using a parent-configured IANA timezone, including overnight windows.
+- Only one active voice session per parent is permitted; failed startup and stale sessions are cleaned up.
+- Consent policy is versioned to 1.2; proactive engagement is now opt-in by default; a verified account email is required to record consent.
+- Parents can withdraw consent, which blocks new sessions, closes active sessions, and purges conversation summaries. Parents can export family data and request account deletion; account deletion is retried by the scheduled maintenance job.
+- PostgreSQL migrations, readiness checks, retention/rate-limit maintenance, a CI workflow, unit tests, a Dockerfile, and deployment documentation have been added.
+- Production startup is deliberately blocked while the only implemented AI provider is Gemini, because the published terms prohibit its use in a child-directed app.
+
+### Verification still outstanding
+
+- No GitHub Actions run or commit status was returned during this review; the new workflow has not been confirmed green.
+- No local dependency installation, typecheck, test run, production build, migration execution, database backup/restore, or deployment smoke test has been performed.
+- Voice moderation still requires provider-specific real-time event-ordering tests on real devices; a source review cannot prove that every audio/transcript timing edge case is safe.
+- Guardian verification beyond a verified account email, Nigerian privacy counsel review, and safeguarding escalation procedures with named human owners remain open release gates.
+- The production provider must be approved contractually and technically before any real child data is processed.
