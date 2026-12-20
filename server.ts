@@ -516,6 +516,9 @@ async function startServer() {
 
   const shutdown = (signal: string) => {
     console.log(`[Server] ${signal} received; shutting down gracefully.`);
+    for (const client of wss.clients) {
+      client.close(1001, 'Server is shutting down.');
+    }
     server.close(() => {
       void closeDatabasePool().catch((error) => {
         console.error('[Server] PostgreSQL pool shutdown failed:', error);
