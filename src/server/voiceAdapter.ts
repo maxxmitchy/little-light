@@ -412,7 +412,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             decoded.name ?? '',
           );
           const consent = await getLatestConsent(parent.id);
-          if (!consent) {
+          if (!consent || consent.consentVersion !== '1.2') {
             safeSend(clientWs, {
               type: 'error',
               code: 'CONSENT_REQUIRED',
