@@ -1,4 +1,9 @@
 import { pool, closeDatabasePool } from './index.ts';
+import { adminAuth } from '../lib/firebase-admin.ts';
+import {
+  completeAccountDeletionRequest,
+  listPendingAccountDeletionRequests,
+} from './repository.ts';
 
 async function runMaintenance(): Promise<void> {
   const client = await pool.connect();
@@ -37,8 +42,27 @@ async function runMaintenance(): Promise<void> {
     );
 
     await client.query('COMMIT');
+
+    let completedAccountDeletions = 0;
+    const pendingDeletions = await listPendingAccountDeletionRequests();
+    for (const request of pendingDeletions) {
+      if (!request.uid) continue;
+      try {
+        await adminAuth.deleteUser(request.uid);
+      } catch (error) {
+        const code = (error as { code?: string })?.code;
+        if (code !== 'auth/user-not-found') {
+          console.error('[Maintenance] Account deletion will be retried:', error);
+          continue;
+        }
+      }
+      if (await completeAccountDeletionRequest(request.uid)) {
+        completedAccountDeletions += 1;
+      }
+    }
+
     console.log(
-      `[Maintenance] Deleted ${expiredSessions.rowCount ?? 0} expired summaries, closed ${abandonedSessions.rowCount ?? 0} stale sessions, and deleted ${expiredRateBuckets.rowCount ?? 0} expired rate-limit buckets.`,
+      `[Maintenance] Deleted ${expiredSessions.rowCount ?? 0} expired summaries, closed ${abandonedSessions.rowCount ?? 0} stale sessions, deleted ${expiredRateBuckets.rowCount ?? 0} expired rate-limit buckets, and completed ${completedAccountDeletions} account deletions.`,
     );
   } catch (error) {
     await client.query('ROLLBACK');
