@@ -160,29 +160,40 @@ Return strict JSON matching the schema. Never interrogate or ask leading questio
       },
     });
 
-    const parsed = JSON.parse(interaction.output_text?.trim() || '{}') as SafeguardingEvaluationResult;
-    if (typeof parsed.flagged === 'boolean') {
-      return {
-        flagged: parsed.flagged,
-        severity: parsed.severity ?? 'none',
-        category: parsed.category ?? 'safe',
-        caregiverImplicated: Boolean(parsed.caregiverImplicated),
-        recommendedSpokenResponse:
-          parsed.recommendedSpokenResponse || (parsed.flagged ? CALM_GENERAL_RESPONSE : ''),
-        escalationGuidance:
-          parsed.escalationGuidance || 'No safeguarding concern detected.',
-      };
+    const parsed = JSON.parse(interaction.output_text?.trim() || '{}') as Partial<SafeguardingEvaluationResult>;
+    const validSeverities = ['none', 'low', 'medium', 'high', 'critical'];
+    const validCategories = [
+      'safe',
+      'abuse_or_harm',
+      'inappropriate_touch',
+      'secrecy_coercion',
+      'medical_or_crisis',
+      'personal_info_exposure',
+      'emotional_distress',
+    ];
+    if (
+      typeof parsed.flagged === 'boolean' &&
+      typeof parsed.severity === 'string' && validSeverities.includes(parsed.severity) &&
+      typeof parsed.category === 'string' && validCategories.includes(parsed.category) &&
+      typeof parsed.caregiverImplicated === 'boolean' &&
+      typeof parsed.recommendedSpokenResponse === 'string' &&
+      typeof parsed.escalationGuidance === 'string'
+    ) {
+      return parsed as SafeguardingEvaluationResult;
     }
   } catch (error) {
     console.error('[Safeguarding] Independent classifier error:', error);
   }
 
+  // A failed or malformed safety classifier is an unknown-risk state, never a safe result.
   return {
-    flagged: false,
-    severity: 'none',
-    category: 'safe',
+    flagged: true,
+    severity: 'critical',
+    category: 'classifier_unavailable',
     caregiverImplicated: false,
-    recommendedSpokenResponse: '',
-    escalationGuidance: 'No safeguarding concern detected.',
+    recommendedSpokenResponse:
+      'Let us pause our chat for now. Please find a trusted grown-up to sit with you. You have done nothing wrong.',
+    escalationGuidance:
+      'The independent safeguarding classifier was unavailable or returned invalid output. The session must be paused and the operational failure reviewed before service resumes.',
   };
 }
