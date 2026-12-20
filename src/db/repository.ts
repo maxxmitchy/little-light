@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   childProfiles,
@@ -297,7 +297,22 @@ export async function createConversationSession(
   storyRequested?: string | null,
 ) {
   try {
-    const expiresAt = new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000);
+    const now = new Date();
+    const staleBefore = new Date(now.getTime() - 60 * 60 * 1000);
+    await db
+      .update(conversationSessions)
+      .set({
+        status: 'abandoned',
+        endedAt: now,
+        summaryText: 'Session closed after an unexpected service interruption.',
+      })
+      .where(and(
+        eq(conversationSessions.parentId, parentId),
+        eq(conversationSessions.status, 'active'),
+        lt(conversationSessions.startedAt, staleBefore),
+      ));
+
+    const expiresAt = new Date(now.getTime() + retentionDays * 24 * 60 * 60 * 1000);
     const rows = await db
       .insert(conversationSessions)
       .values({
