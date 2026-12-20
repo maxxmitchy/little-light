@@ -118,3 +118,42 @@ Little Light must not be declared production-ready until:
 ## Audit limitations
 
 This is a source-code review of the default branch. It is not a penetration test, legal opinion, live Gemini API compatibility test, database migration execution, or production load test. Those require an executable environment, project access, and controlled test data.
+
+
+## Additional release blocker — AI provider contractual eligibility
+
+A review of the current provider terms found a launch-blocking restriction that supersedes the original architecture recommendation:
+
+- The Gemini API Additional Terms effective March 23, 2026 state that API clients must not be directed towards or likely to be accessed by people under 18.
+- Google Cloud's Generative AI Service Specific Terms contain a comparable under-18 restriction.
+- Little Light is expressly designed for ages 2–6. A paid Gemini API plan, Cloud Run deployment, Vertex AI migration, or additional parental-consent UI does not remove this contractual restriction.
+
+**Decision: Gemini is development-only for synthetic data. Do not use Gemini API or Google Cloud Generative AI for real Little Light child sessions. Production launch is blocked until a provider with compatible terms is selected and approved.**
+
+### Candidate provider review — OpenAI API
+
+OpenAI is a plausible candidate, not yet an approved production decision:
+
+- The OpenAI Services Agreement permits minors to use OpenAI Services with parent or guardian consent.
+- OpenAI's under-18 API guidance requires additional safeguards and says not to process personal data of children under 13 without Zero Data Retention (ZDR).
+- OpenAI documents the `/v1/realtime` endpoint as ZDR-eligible. ZDR requires prior approval and acceptance of additional requirements; it must be confirmed on the actual API organization and project before any real child data is sent.
+- Nigeria is listed as a supported API country.
+- OpenAI's currently documented regional processing options do not include Nigeria or Africa for Realtime; this creates a cross-border processing issue requiring Nigerian privacy-law review and appropriate contractual safeguards.
+- The Realtime API is a viable technical replacement for speech-to-speech, but it is not a drop-in replacement for Gemini Live. A new adapter, moderation design, safety evaluation, and real-device voice test suite are required.
+
+### Alternatives
+
+1. A provider that gives written confirmation that child-directed applications for ages 2–6 are permitted, plus acceptable data-processing and retention commitments.
+2. Self-hosted open-weight language, speech-recognition, and speech-synthesis models in a chosen region. This avoids sending child conversation content to a third-party model API, but introduces infrastructure, model-license, moderation, and operational responsibilities.
+3. A deterministic, human-authored story and learning experience with no generative processing of child conversations until a compliant provider is approved.
+
+### Required approval gate
+
+Before connecting any provider to real children:
+- Obtain written confirmation of child-directed use eligibility for the exact service, model, account, and region.
+- Confirm the required ZDR or equivalent retention setting is actually approved and active.
+- Review data residency, subprocessors, cross-border transfers, and incident-notification terms.
+- Complete Nigerian child privacy and safeguarding legal review.
+- Test moderation, disclosure handling, refusal behavior, session closure, and parent controls using synthetic data first.
+
+Do not send real children's voices, transcripts, names, family details, or other personal data to Gemini or an unapproved alternative provider.
