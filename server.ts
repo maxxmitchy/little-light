@@ -26,6 +26,7 @@ import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { conversationAIService } from './src/server/aiService.ts';
 import { evaluateUtteranceSafeguarding } from './src/server/safeguarding.ts';
 import { voiceProviderAdapter } from './src/server/voiceAdapter.ts';
+import { checkDatabase, closeDatabasePool } from './src/db/index.ts';
 import {
   BIBLICAL_STORIES,
   CHARACTER_MODULES,
@@ -111,8 +112,20 @@ async function startServer() {
   });
 
   // Public health check & static curriculum/library API (for PWA and future native apps)
+  // Liveness only: confirms the HTTP process is responsive.
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'little-light-api' });
+  });
+
+  // Readiness: verifies the database dependency before traffic is considered ready.
+  app.get('/api/ready', async (_req, res) => {
+    try {
+      await checkDatabase();
+      res.json({ status: 'ready', dependencies: { database: 'ok' } });
+    } catch (error) {
+      console.error('[Health] Database readiness check failed:', error);
+      res.status(503).json({ status: 'not_ready', dependencies: { database: 'unavailable' } });
+    }
   });
 
   app.get('/api/library', (_req, res) => {
@@ -492,6 +505,22 @@ async function startServer() {
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Little Light server listening on http://0.0.0.0:${PORT}`);
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`[Server] ${signal} received; shutting down gracefully.`);
+    server.close(() => {
+      void closeDatabasePool().catch((error) => {
+        console.error('[Server] PostgreSQL pool shutdown failed:', error);
+        process.exitCode = 1;
+      });
+    });
+    setTimeout(() => {
+      console.error('[Server] Graceful shutdown timed out.');
+      process.exit(1);
+    }, 10_000).unref();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {
