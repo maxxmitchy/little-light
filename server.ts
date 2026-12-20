@@ -21,6 +21,7 @@ import {
   updateChildProfile,
   updateParentSettings,
   verifyParentPin,
+  withdrawLatestConsent,
 } from './src/db/repository.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { conversationAIService } from './src/server/aiService.ts';
@@ -243,6 +244,23 @@ async function startServer() {
       res.status(500).json({
         error: error instanceof Error ? error.message : 'Unable to save consent record.',
       });
+    }
+  });
+
+  // Consent withdrawal is auditable, blocks new sessions, and purges conversation summaries.
+  app.post('/api/consent/withdraw', requireAuth, rateLimit(5), async (req: AuthRequest, res) => {
+    try {
+      const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
+      const withdrawn = await withdrawLatestConsent(parent.id);
+      if (!withdrawn) {
+        res.status(409).json({ error: 'There is no active parental consent to withdraw.' });
+        return;
+      }
+      const deletedSummaries = await deleteAllSessionsForParent(parent.id);
+      res.json({ withdrawn: true, deletedSummaries });
+    } catch (error) {
+      console.error('[API] Consent withdrawal failed:', error);
+      res.status(500).json({ error: 'Unable to complete consent withdrawal right now.' });
     }
   });
 
