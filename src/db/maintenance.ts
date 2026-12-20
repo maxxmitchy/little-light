@@ -69,6 +69,12 @@ async function runMaintenance(): Promise<void> {
       `DELETE FROM voice_usage_ledger WHERE started_at < NOW() - INTERVAL '90 days'`,
     );
 
+    const expiredDeletionReceipts = await client.query(
+      `DELETE FROM account_deletion_requests
+       WHERE status = 'completed'
+         AND completed_at < NOW() - INTERVAL '365 days'`,
+    );
+
     const expiredRateBuckets = await client.query(
       'DELETE FROM api_rate_limits WHERE expires_at < NOW()',
     );
