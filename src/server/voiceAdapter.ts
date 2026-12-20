@@ -714,7 +714,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
                           triggerSummary: 'Voice input could not be transcribed; generated speech was withheld and the session was paused.',
                           aiResponseAction: 'The child was reassured and directed to a trusted grown-up.',
                           caregiverImplicated: false,
-                          escalationStatus: 'review_needed',
+                          escalationStatus: 'protected_review_required',
                         });
                       } catch (error) {
                         console.error('[VoiceAdapter] Unable to persist missing-transcript safety event:', error);
