@@ -22,6 +22,7 @@ function assertCompleteGuide(id: string, guide: (typeof STORY_LEARNING_GUIDES)[s
 }
 
 test('every published Bible story has a complete parent-led learning guide', () => {
+  assert.equal(BIBLICAL_STORIES.length, 8);
   assert.equal(Object.keys(STORY_LEARNING_GUIDES).length, BIBLICAL_STORIES.length);
   for (const story of BIBLICAL_STORIES) {
     const guide = getStoryLearningGuide(story.id);
@@ -31,6 +32,7 @@ test('every published Bible story has a complete parent-led learning guide', () 
 });
 
 test('every character module has a practical age-adapted parent guide', () => {
+  assert.equal(CHARACTER_MODULES.length, 18);
   assert.equal(Object.keys(CHARACTER_LEARNING_GUIDES).length, CHARACTER_MODULES.length);
   for (const module of CHARACTER_MODULES) {
     const guide = getCharacterLearningGuide(module.id);
