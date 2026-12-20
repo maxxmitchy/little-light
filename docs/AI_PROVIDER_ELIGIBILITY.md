@@ -18,18 +18,18 @@ The current Gemini implementation may be used only for development with syntheti
 |---|---|---|---|
 | Gemini Developer API | Published Additional Terms prohibit API clients directed to or likely accessed by under-18s | Paid services change data-use terms, not the age restriction | No-go |
 | Google Cloud Vertex AI Generative AI | Google Cloud Generative AI Service Specific Terms contain a similar under-18 restriction | Regional processing does not remove the age restriction | No-go |
-| OpenAI API + Realtime | Services Agreement permits minors with parent/guardian consent; separate under-18 API guidance applies | OpenAI says not to process personal data of children under 13 without approved Zero Data Retention (ZDR) | Candidate, subject to approval |
+| OpenAI API + GPT-Live | OpenAI publishes specific API guidance for applications serving minors, subject to applicable law and safeguards | Personal data of children under 13 requires approved ZDR; GPT-Live sessions are ZDR-eligible | Candidate, subject to approval |
 | Anthropic API | Anthropic says developers serving minors must follow additional guidelines | Exact product/model eligibility and retention terms require direct verification | Not selected yet |
 | Self-hosted open-weight models | No third-party hosted-model API age clause if inference is genuinely self-hosted; model licence and infrastructure terms still apply | Keep child audio/transcripts in controlled infrastructure; secure storage, backups, and monitoring | Candidate if provider approval fails |
 | Deterministic authored stories | No generative model receives child conversation data | Only collect the minimum data required for parent accounts and progress | Safe interim product mode |
 
 ## OpenAI candidate — conditions before any child data
 
-OpenAI is a plausible alternative because its Services Agreement permits minors with parent/guardian consent, and its API guidance explicitly addresses additional safeguards for applications serving minors.
+OpenAI is a plausible alternative because its API documentation explicitly addresses applications serving minors and defines additional legal, privacy, and safety safeguards. Confirm the applicable business/API contract and parental-consent requirements for the actual deployment.
 
 However, the under-18 API guidance says personal data of children under 13 must not be processed without ZDR. ZDR is not an automatic setting: OpenAI documents prior approval and acceptance of additional requirements.
 
-The OpenAI data-controls documentation lists `/v1/realtime` as ZDR-eligible. Nigeria is listed as a supported API country. The documented data-residency regions do not include Nigeria or Africa for Realtime, so cross-border processing remains a material issue.
+The OpenAI data-controls documentation lists `/v1/live/sessions` as ZDR-eligible, with session storage disabled by default. The current data-residency table lists `gpt-live-1` and `gpt-live-1.1` for US and Europe processing; a December 18, 2026 changelog announces `gpt-live-1.2`, but that model is not yet listed in the residency table, so its ZDR and regional eligibility must be confirmed. The table has no Nigeria/Africa region. `/v1/realtime` is also ZDR-eligible, but its tracing is not currently EU data-residency compliant. Europe-region GPT-Live using a model explicitly listed as supported is the first candidate to validate; it still creates cross-border processing requiring Nigerian privacy-law review.
 
 Before adopting OpenAI:
 1. Obtain written approval for ZDR for the exact API organization and project.
@@ -48,12 +48,12 @@ OpenAI GPT-Live is technically suitable for speech-to-speech interaction, but is
 
 A migration would require:
 - A new provider adapter implementing the existing voice-provider interface.
-- A server-side session bootstrap and short-lived credentials or server-to-server WebSocket connection.
-- Realtime event translation to the existing client protocol.
+- A server-side session bootstrap and server-to-server WebSocket connection to `wss://api.openai.com/v1/live/sessions`; the project API key remains on the backend.
+- GPT-Live event translation to the existing client protocol.
 - A provider-independent moderation pipeline that does not depend on the conversational model.
 - Audio/transcript buffering and safety-gated playback.
 - A test suite for interruption, barge-in, silence, missing transcription, network loss, session expiry, and safeguarding events.
-- A new cost model based on actual audio input/output usage and concurrency.
+- A new cost model based on actual audio input/output usage, active/standby duration, and concurrency.
 
 Do not start a provider migration by merely swapping an API key or model name.
 
