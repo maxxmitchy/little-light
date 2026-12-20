@@ -118,6 +118,8 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [confirmConsentWithdrawal, setConfirmConsentWithdrawal] = useState(false);
   const [exportingData, setExportingData] = useState(false);
+  const [confirmAccountDeletion, setConfirmAccountDeletion] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const selectedChild = useMemo(
     () =>
@@ -354,6 +356,22 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
       setErrorMessage(err instanceof Error ? err.message : 'Unable to export family data.');
     } finally {
       setExportingData(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeletingAccount(true);
+    setErrorMessage(null);
+    try {
+      const res = await authFetch('/api/parent/delete-account', { method: 'POST' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Unable to delete parent account.');
+      setConfirmAccountDeletion(false);
+      onSignOut();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to delete parent account.');
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -1417,6 +1435,40 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                   {data.parent.displayName || data.parent.email}
                 </p>
                 <p className="text-sm text-[#63584B]">{data.parent.email}</p>
+              </div>
+
+              <div className="pt-4 border-t border-[#EFE7D7] space-y-3">
+                <p className="text-xs font-semibold text-[#B8412C]">Permanently Delete Parent Account</p>
+                <p className="text-xs leading-relaxed text-[#63584B]">
+                  This permanently deletes your parent account, child profiles, consent records, conversation summaries, safeguarding records, and related family data. You must have signed in again within the last five minutes to confirm.
+                </p>
+                {!confirmAccountDeletion ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAccountDeletion(true)}
+                    className="min-h-[44px] px-4 rounded-xl border border-[#E7C6BD] bg-[#FDF1EE] text-xs font-semibold text-[#B8412C]"
+                  >
+                    Delete Parent Account &amp; Family Data
+                  </button>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={deletingAccount}
+                      onClick={() => void handleDeleteAccount()}
+                      className="min-h-[44px] px-4 rounded-xl bg-[#B8412C] text-white text-xs font-semibold disabled:opacity-45"
+                    >
+                      {deletingAccount ? 'Deleting…' : 'Confirm Permanent Deletion'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmAccountDeletion(false)}
+                      className="min-h-[44px] px-4 rounded-xl border border-[#DFD4C0] text-xs font-semibold text-[#5C5145]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="pt-4 border-t border-[#EFE7D7] flex flex-wrap items-center gap-3">
