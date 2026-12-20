@@ -33,7 +33,7 @@ export const consentRecords = pgTable('consent_records', {
   acceptedSafeguardingPolicy: boolean('accepted_safeguarding_policy').notNull().default(true),
   acceptedNoRawAudioStorage: boolean('accepted_no_raw_audio_storage').notNull().default(true),
   acceptedAgeVerification: boolean('accepted_age_verification').notNull().default(true),
-  acceptedProactiveEngagement: boolean('accepted_proactive_engagement').notNull().default(true),
+  acceptedProactiveEngagement: boolean('accepted_proactive_engagement').notNull().default(false),
   acceptedAt: timestamp('accepted_at').defaultNow().notNull(),
 });
 
