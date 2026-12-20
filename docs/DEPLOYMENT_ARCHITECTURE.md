@@ -85,7 +85,7 @@ Cloud Run WebSocket connections are stateful on one instance, but subsequent con
 
 ## Release constraints
 
-- Production startup is currently intentionally blocked while Gemini is the only implemented provider.
+- Production startup remains gated pending written confirmation that the current backend-mediated Gemini use is contractually eligible for this child-directed application.
 - No real child data may be sent to Gemini or to any alternative provider before contractual eligibility and data-retention approvals are confirmed.
 - Cloud Run + Cloud SQL does not itself make Little Light compliant with Nigerian privacy law. Obtain Nigerian privacy counsel review of child consent, guardian verification, cross-border transfers, retention, and safeguarding escalation.
 - The region choice should be revisited as usage expands beyond Nigeria.
