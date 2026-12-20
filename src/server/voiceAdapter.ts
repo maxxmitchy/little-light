@@ -119,6 +119,22 @@ function chooseDefaultCardForMoment(
   return 'animal_friends';
 }
 
+function getMomentInTimeZone(timeZone: string): SessionMomentContext {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    weekday: 'short',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const weekday = parts.find((part) => part.type === 'weekday')?.value;
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value);
+  const dayOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekday || '');
+  if (dayOfWeek < 0 || !Number.isInteger(hour) || hour < 0 || hour > 23) {
+    throw new Error('Unable to determine the current family-local time.');
+  }
+  return { dayOfWeek, hour };
+}
+
 export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
   handleClientConnection(clientWs: WebSocket, _req: IncomingMessage): void {
     let liveSession: Awaited<ReturnType<typeof liveAi.live.connect>> | null = null;
@@ -417,27 +433,27 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             return;
           }
 
-          const hour =
-            typeof msg.clientHour === 'number' && msg.clientHour >= 0 && msg.clientHour <= 23
-              ? msg.clientHour
-              : new Date().getHours();
-          const dayOfWeek =
-            typeof msg.clientDayOfWeek === 'number' && msg.clientDayOfWeek >= 0 && msg.clientDayOfWeek <= 6
-              ? msg.clientDayOfWeek
-              : new Date().getDay();
+          // Never trust browser-supplied clock values for parental time restrictions.
+          try {
+            momentContext = getMomentInTimeZone(parent.timezone || 'Africa/Lagos');
+          } catch (error) {
+            console.error('[VoiceAdapter] Invalid stored family timezone; using Africa/Lagos:', error);
+            momentContext = getMomentInTimeZone('Africa/Lagos');
+          }
+          const hour = momentContext.hour;
+          const withinAllowedHours =
+            child.allowedStartHour <= child.allowedEndHour
+              ? hour >= child.allowedStartHour && hour < child.allowedEndHour
+              : hour >= child.allowedStartHour || hour < child.allowedEndHour;
 
-          momentContext = { dayOfWeek, hour };
-
-          if (child.allowedStartHour <= child.allowedEndHour) {
-            if (hour < child.allowedStartHour || hour >= child.allowedEndHour) {
-              safeSend(clientWs, {
-                type: 'error',
-                code: 'OUTSIDE_ALLOWED_HOURS',
-                message: `Little Light is resting right now. Allowed conversation hours for ${child.nickname} are ${String(child.allowedStartHour).padStart(2, '0')}:00 to ${String(child.allowedEndHour).padStart(2, '0')}:00.`,
-              });
-              clientWs.close();
-              return;
-            }
+          if (!withinAllowedHours) {
+            safeSend(clientWs, {
+              type: 'error',
+              code: 'OUTSIDE_ALLOWED_HOURS',
+              message: `Little Light is resting right now. Allowed conversation hours for ${child.nickname} are ${String(child.allowedStartHour).padStart(2, '0')}:00 to ${String(child.allowedEndHour).padStart(2, '0')}:00 in your family timezone (${parent.timezone}).`,
+            });
+            clientWs.close();
+            return;
           }
 
           parentId = parent.id;
