@@ -1332,7 +1332,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                 <div className="pt-3 border-t border-[#EFE7D7] space-y-2.5">
                   <p className="text-xs font-semibold text-[#8C3727]">Withdraw Parental Consent</p>
                   <p className="text-xs leading-relaxed text-[#63584B]">
-                    Withdrawing consent immediately blocks new child sessions, closes active sessions, and deletes stored conversation summaries. Safeguarding records required for protection and accountability may be retained under a separate policy.
+                    Withdrawing consent immediately blocks new child sessions, closes active sessions, and deletes child profiles and conversation summaries. Safeguarding records required for protection and accountability may be retained without the child profile link where legally permitted.
                   </p>
                   {!confirmConsentWithdrawal ? (
                     <button
