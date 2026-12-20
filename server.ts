@@ -20,7 +20,7 @@ import {
   recordParentalConsent,
   updateChildProfile,
   updateParentSettings,
-  verifyPin,
+  verifyParentPin,
 } from './src/db/repository.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { conversationAIService } from './src/server/aiService.ts';
@@ -279,7 +279,7 @@ async function startServer() {
     const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
     try {
       const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
-      const valid = verifyPin(pin, parent.parentPinHash);
+      const valid = await verifyParentPin(parent.id, pin);
       res.json({ valid });
     } catch (error) {
       res.status(500).json({ error: 'Unable to verify PIN.' });
