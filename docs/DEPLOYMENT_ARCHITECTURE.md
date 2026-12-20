@@ -39,7 +39,7 @@ Little Light uses long-lived WebSocket sessions. A connected WebSocket is treate
 
 ### Cloud SQL
 
-Cloud SQL pricing includes CPU, memory, storage, backups, and networking. Its pricing page shows an illustrative Enterprise dedicated-core baseline of USD $0.0413 per vCPU-hour plus USD $0.007 per GiB-hour for memory at the displayed base rates. A 1-vCPU, 3.75-GiB instance at those base rates is approximately:
+Cloud SQL pricing includes CPU, memory, storage, backups, and networking. Its pricing page shows an illustrative Enterprise dedicated-core baseline of USD $0.0413 per vCPU-hour plus USD $0.007 per GiB-hour for memory at the displayed base rates. A 1-vCPU, 3.75-GiB instance at those base rates is approximately. High availability applies separate HA rates for CPU and memory (double the displayed base rates), before storage and other charges:
 
 `(0.0413 + (3.75 × 0.007)) × 730 = USD $49.31/month`
 
@@ -89,3 +89,10 @@ Cloud Run WebSocket connections are stateful on one instance, but subsequent con
 - No real child data may be sent to Gemini or to any alternative provider before contractual eligibility and data-retention approvals are confirmed.
 - Cloud Run + Cloud SQL does not itself make Little Light compliant with Nigerian privacy law. Obtain Nigerian privacy counsel review of child consent, guardian verification, cross-border transfers, retention, and safeguarding escalation.
 - The region choice should be revisited as usage expands beyond Nigeria.
+
+
+## Pricing and platform references
+
+- Cloud Run pricing and instance-based free tier: https://cloud.google.com/run/pricing
+- Cloud Run WebSockets, timeout, reconnect, and billing behavior: https://cloud.google.com/run/docs/triggering/websockets
+- Cloud SQL regional CPU, memory, storage, and HA pricing: https://cloud.google.com/sql/pricing
