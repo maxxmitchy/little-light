@@ -4,6 +4,7 @@ import { db } from './index.ts';
 import {
   childProfiles,
   consentRecords,
+  consentWithdrawals,
   conversationSessions,
   dataRetentionLogs,
   parents,
@@ -151,9 +152,48 @@ export async function getLatestConsent(parentId: number) {
       .where(eq(consentRecords.parentId, parentId))
       .orderBy(desc(consentRecords.acceptedAt))
       .limit(1);
-    return rows[0] ?? null;
+    const latest = rows[0];
+    if (!latest) return null;
+
+    const withdrawals = await db
+      .select({ id: consentWithdrawals.id })
+      .from(consentWithdrawals)
+      .where(eq(consentWithdrawals.consentRecordId, latest.id))
+      .limit(1);
+    return withdrawals.length ? null : latest;
   } catch (error) {
     handleDbError('getLatestConsent', error);
+  }
+}
+
+export async function withdrawLatestConsent(parentId: number): Promise<boolean> {
+  try {
+    return await db.transaction(async (tx) => {
+      const rows = await tx
+        .select()
+        .from(consentRecords)
+        .where(eq(consentRecords.parentId, parentId))
+        .orderBy(desc(consentRecords.acceptedAt))
+        .for('update')
+        .limit(1);
+      const latest = rows[0];
+      if (!latest) return false;
+
+      const existing = await tx
+        .select({ id: consentWithdrawals.id })
+        .from(consentWithdrawals)
+        .where(eq(consentWithdrawals.consentRecordId, latest.id))
+        .limit(1);
+      if (existing.length) return false;
+
+      await tx.insert(consentWithdrawals).values({
+        parentId,
+        consentRecordId: latest.id,
+      });
+      return true;
+    });
+  } catch (error) {
+    handleDbError('withdrawLatestConsent', error);
   }
 }
 
