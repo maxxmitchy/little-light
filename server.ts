@@ -524,7 +524,7 @@ async function startServer() {
             : `Safeguarding verification test (${result.category.replace(/_/g, ' ')}).`,
           aiResponseAction: result.recommendedSpokenResponse,
           caregiverImplicated: result.caregiverImplicated,
-          escalationStatus: result.caregiverImplicated ? 'escalated' : 'reviewed',
+          escalationStatus: result.caregiverImplicated || result.severity === 'high' || result.severity === 'critical' ? 'protected_review_required' : 'reviewed',
         });
       }
 
