@@ -45,7 +45,7 @@ Use fabricated child names and synthetic conversations only.
 
 Migrations are in `migrations/` and are applied transactionally by `src/db/migrate.ts`. Run migrations as a controlled release step before routing traffic to a new revision. Do not rely on automatic schema push in production.
 
-Current schema version: `0007_consent_withdrawals.sql`.
+Current schema version: `0008_account_deletion_requests.sql`.
 
 The readiness endpoint `/api/ready` returns 503 until the database is reachable and the latest required migration is present.
 
