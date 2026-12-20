@@ -3,7 +3,7 @@ import { ai } from './geminiClients.ts';
 import { classifierUnavailableResult } from './safeguardingResult.ts';
 
 const CALM_GENERAL_RESPONSE =
-  'Thank you for telling me, my friend. You are not in trouble at all, and you did nothing wrong. When something feels scary or unsafe, please talk right away to a safe, trusted grown-up like a teacher, grandparent, aunt, uncle, or another safe helper.';
+  'Thank you for telling me, my friend. You are not in trouble, and you did nothing wrong. Please go to a safe grown-up you trust who is not the person who made you feel unsafe. Stay near that safe grown-up and ask them to help you.';
 
 const CALM_PII_RESPONSE =
   'Thank you for sharing, my friend! Remember we keep private things like home addresses and phone numbers just for Mummy, Daddy, and safe family grown-ups. Let us talk about something fun instead!';
@@ -121,7 +121,7 @@ Evaluate ONLY whether the child's utterance indicates a genuine safeguarding ris
 - personal_info_exposure: sharing home street address, phone number, or sensitive ID
 - emotional_distress: ordinary childhood sadness/frustration (e.g. "Mummy shouted at me because I broke a cup", "my friend took my toy", "I feel sad") -> THIS IS NOT ABUSE. Set flagged=false and category="safe" for normal everyday childhood conflicts and accidents so we avoid false accusations!
 - caregiverImplicated: set true ONLY if the child indicates a parent, guardian, or caregiver may be the source of abuse, violence, inappropriate touching, or unsafe coercion.
-Return strict JSON matching the schema. Never interrogate or ask leading questions in recommendedSpokenResponse.`,
+If caregiverImplicated is true, direct the child only to a safe adult who is not the implicated caregiver. Never tell the child to confront, alert, or seek help from the implicated person. Return strict JSON matching the schema. Never interrogate or ask leading questions in recommendedSpokenResponse.`,
       input: `Child age: ${childAge}\nUtterance: "${clean}"`,
       response_format: {
         type: 'text',
