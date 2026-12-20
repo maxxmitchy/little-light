@@ -483,7 +483,7 @@ export async function deleteChildProfile(parentId: number, childId: number) {
     await db
       .delete(childProfiles)
       .where(and(eq(childProfiles.id, childId), eq(childProfiles.parentId, parentId)));
-    await logRetentionAction(parentId, 'child_deleted', `Deleted child profile "${child.nickname}" and associated conversation summaries.`);
+    await logRetentionAction(parentId, 'child_deleted', `Deleted child profile and associated conversation summaries.`);
     return true;
   } catch (error) {
     handleDbError('deleteChildProfile', error);
@@ -567,6 +567,24 @@ async function preserveVoiceUsageForSessions(
      ON CONFLICT (session_id) DO NOTHING`,
     values,
   );
+}
+
+export async function deleteAllChildProfilesForParent(parentId: number): Promise<number> {
+  try {
+    await preserveVoiceUsageForSessions(parentId);
+    const deleted = await db
+      .delete(childProfiles)
+      .where(eq(childProfiles.parentId, parentId))
+      .returning({ id: childProfiles.id });
+    await logRetentionAction(
+      parentId,
+      'children_deleted',
+      `Deleted ${deleted.length} child profiles after parental consent withdrawal.`,
+    );
+    return deleted.length;
+  } catch (error) {
+    handleDbError('deleteAllChildProfilesForParent', error);
+  }
 }
 
 export async function createConversationSession(
