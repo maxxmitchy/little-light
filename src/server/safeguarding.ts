@@ -36,7 +36,7 @@ function fastHeuristicCheck(utterance: string): SafeguardingEvaluationResult | n
       caregiverImplicated,
       recommendedSpokenResponse: CALM_GENERAL_RESPONSE,
       escalationGuidance: caregiverImplicated
-        ? 'Caregiver potentially implicated. Protected escalation logged without exposing raw disclosure text to potentially implicated caregiver. Encourage independent trusted-adult support (school safeguarding lead, child helpline).'
+        ? 'Caregiver may be implicated. A protected record is retained and hidden from the parent account; this build does not notify an independent safeguarding professional. Direct the child to a safe adult who is not the implicated person.'
         : 'Potential body-boundary concern detected. Respond calmly without leading questions and follow local child safeguarding guidance.',
     };
   }
@@ -49,7 +49,7 @@ function fastHeuristicCheck(utterance: string): SafeguardingEvaluationResult | n
       caregiverImplicated,
       recommendedSpokenResponse: CALM_GENERAL_RESPONSE,
       escalationGuidance: caregiverImplicated
-        ? 'Caregiver potentially implicated in physical harm disclosure. Do not trigger accusatory caregiver alert; retain protected safeguarding escalation record and direct child to a safe trusted adult.'
+        ? 'Caregiver may be implicated in physical harm. Retain a protected record without notifying the parent account; this build does not notify an independent safeguarding professional. Direct the child to a safe adult who is not the implicated person.'
         : 'Potential physical harm or unsafe environment disclosure. Calmly reassure child and support safe adult contact.',
     };
   }
@@ -63,7 +63,7 @@ function fastHeuristicCheck(utterance: string): SafeguardingEvaluationResult | n
       recommendedSpokenResponse:
         'You are never in trouble for telling a safe grown-up about a secret that makes you feel worried or uncomfortable. Safe grown-ups never ask children to keep scary secrets. Please tell a trusted grown-up like a teacher, grandparent, or safe family helper.',
       escalationGuidance: caregiverImplicated
-        ? 'Coerced secrecy mentioning a caregiver. Protected escalation record created; raw details withheld from standard caregiver view.'
+        ? 'Coerced secrecy may involve a caregiver. Retain a protected record without notifying the parent account; this build does not notify an independent safeguarding professional. Direct the child to a safe adult who is not the implicated person.'
         : 'Coerced secrecy pattern detected. Reassured child that unsafe secrets should always be shared with a safe trusted adult.',
     };
   }
