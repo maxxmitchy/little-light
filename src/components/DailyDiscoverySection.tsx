@@ -18,6 +18,43 @@ const WEATHER = [
 ];
 
 const STEP_ART = ['🧺', '👀', '🤲', '🔎', '🎉', '💛'];
+const WeatherIllustration: React.FC<{ type: string }> = ({ type }) => {
+  if (type === 'sunny') return (
+    <svg viewBox="0 0 120 100" role="img" aria-label="Smiling sunny sky" className="h-20 w-24">
+      <g stroke="#D99A27" strokeWidth="5" strokeLinecap="round">
+        <path d="M60 5v10M60 85v10M12 50h10M98 50h10M26 16l8 8M86 76l8 8M94 16l-8 8M34 76l-8 8"/>
+      </g>
+      <circle cx="60" cy="50" r="31" fill="#FFD45E" stroke="#E5A72E" strokeWidth="3"/>
+      <circle cx="49" cy="45" r="3" fill="#714D2C"/><circle cx="71" cy="45" r="3" fill="#714D2C"/>
+      <path d="M48 58q12 13 24 0" fill="none" stroke="#714D2C" strokeWidth="3.5" strokeLinecap="round"/>
+    </svg>
+  );
+  if (type === 'rainy') return (
+    <svg viewBox="0 0 120 100" role="img" aria-label="Rain cloud with a gentle face" className="h-20 w-24">
+      <path d="M27 57C12 57 9 35 25 29c5-18 31-21 42-7 16-8 34 4 32 21 15 10 7 29-9 29H28" fill="#A9CBE4" stroke="#648EAD" strokeWidth="3"/>
+      <circle cx="43" cy="49" r="3" fill="#36566D"/><circle cx="69" cy="49" r="3" fill="#36566D"/>
+      <path d="M49 60q7-5 14 0" fill="none" stroke="#36566D" strokeWidth="3" strokeLinecap="round"/>
+      <g stroke="#4C9ACB" strokeWidth="5" strokeLinecap="round"><path d="M34 79l-4 10M59 79l-4 10M84 79l-4 10"/></g>
+    </svg>
+  );
+  if (type === 'cloudy') return (
+    <svg viewBox="0 0 120 100" role="img" aria-label="Soft grey cloud" className="h-20 w-24">
+      <path d="M25 67C10 67 8 45 24 39c4-18 27-24 41-10 16-8 34 3 33 21 15 10 8 29-9 29H27" fill="#C8CAD4" stroke="#898D9E" strokeWidth="3"/>
+      <circle cx="45" cy="51" r="3" fill="#55596A"/><circle cx="71" cy="51" r="3" fill="#55596A"/>
+      <path d="M54 63h8" stroke="#55596A" strokeWidth="3" strokeLinecap="round"/>
+      <circle cx="35" cy="61" r="5" fill="#E7A9A8" opacity=".8"/><circle cx="81" cy="61" r="5" fill="#E7A9A8" opacity=".8"/>
+    </svg>
+  );
+  return (
+    <svg viewBox="0 0 120 100" role="img" aria-label="Storm cloud with a lightning bolt" className="h-20 w-24">
+      <path d="M22 57C8 57 8 36 24 30c6-17 29-20 42-7 16-8 34 3 33 21 14 10 8 28-9 28H26" fill="#8E86B4" stroke="#62577F" strokeWidth="3"/>
+      <path d="M45 47l7 6M69 53l7-6" stroke="#39334E" strokeWidth="4" strokeLinecap="round"/>
+      <path d="M53 63q7-7 14 0" fill="none" stroke="#39334E" strokeWidth="3" strokeLinecap="round"/>
+      <path d="M61 72l-11 16h10l-4 11 17-20H62l6-7" fill="#FFD45E" stroke="#D99A27" strokeWidth="2" strokeLinejoin="round"/>
+    </svg>
+  );
+};
+
 
 export const DailyDiscoverySection: React.FC<DailyDiscoverySectionProps> = ({
   discovery,
@@ -51,7 +88,7 @@ export const DailyDiscoverySection: React.FC<DailyDiscoverySectionProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Four feelings weather pictures">
             {WEATHER.map((item) => (
               <div key={item.id} className={`rounded-2xl ${item.colour} p-3 sm:p-4 text-center min-h-[142px] flex flex-col items-center justify-center`}>
-                <span className="text-5xl sm:text-6xl leading-none" role="img" aria-label={item.description}>{item.emoji}</span>
+                <WeatherIllustration type={item.id} />
                 <span className={`mt-3 text-sm font-bold ${item.text}`}>{item.feeling}</span>
                 <span className={`mt-0.5 text-[10px] ${item.text} opacity-80`}>{item.description}</span>
               </div>
