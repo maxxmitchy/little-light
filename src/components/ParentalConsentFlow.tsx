@@ -21,7 +21,7 @@ export const ParentalConsentFlow: React.FC<ParentalConsentFlowProps> = ({
   const [acceptedAudioProcessing, setAcceptedAudioProcessing] = useState(false);
   const [acceptedNoRawAudioStorage, setAcceptedNoRawAudioStorage] = useState(false);
   const [acceptedSafeguardingPolicy, setAcceptedSafeguardingPolicy] = useState(false);
-  const [acceptedProactiveEngagement, setAcceptedProactiveEngagement] = useState(true);
+  const [acceptedProactiveEngagement, setAcceptedProactiveEngagement] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
