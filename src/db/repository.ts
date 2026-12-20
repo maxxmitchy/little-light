@@ -123,7 +123,7 @@ export async function recordParentalConsent(
       .insert(consentRecords)
       .values({
         parentId,
-        consentVersion: '1.1',
+        consentVersion: '1.2',
         ...input,
       })
       .returning();
