@@ -16,6 +16,7 @@ import {
   listChildrenForParent,
   listRetentionLogsForParent,
   listSafeguardingEventsForParent,
+  logRetentionAction,
   listSessionsForParent,
   recordParentalConsent,
   updateChildProfile,
@@ -263,6 +264,7 @@ async function startServer() {
         res.status(409).json({ error: 'There is no active parental consent to withdraw.' });
         return;
       }
+      await logRetentionAction(parent.id, 'consent_withdrawn', 'Parental consent withdrawn; child sessions blocked.');
       const deletedSummaries = await deleteAllSessionsForParent(parent.id);
       res.json({ withdrawn: true, deletedSummaries });
     } catch (error) {
