@@ -6,11 +6,11 @@
 
 ## Executive decision
 
-Do not launch Little Light with Gemini API or Google Cloud Generative AI. Their published terms prohibit using the relevant generative AI services as part of an application directed towards or likely to be accessed by people under 18. Little Light is explicitly child-directed.
+The current published Gemini API Additional Terms and Google Cloud Generative AI Service Specific Terms contain an age restriction for use of those services as part of an application directed towards or likely to be accessed by under-18s. Little Light is child-directed. This creates a material contractual issue that must be resolved before production child data is sent.
 
-A paid Gemini API account, Cloud Run deployment, Vertex AI migration, or additional parental-consent screen does not remove that restriction.
+Important architecture distinction: a backend proxy means children do not call Gemini directly, but the Little Light application still uses Gemini at runtime through its server-side adapter. The restriction is worded around use of the service as part of the application; it is not limited to browser-to-provider requests. Parent-owned accounts, parental instructions, consent notices and carefully designed prompts are valuable safety and governance controls, but they do not by themselves change the application audience or amend Google's contract.
 
-The current Gemini implementation may be used only for development with synthetic test data. The production server now refuses to start while the provider is not cleared.
+**Current decision: hold real-child production use pending written Google confirmation or a specific contractual route that covers this exact parent-operated, backend-mediated Little Light model.** If Google confirms eligibility in writing for the exact service, API, model, account and architecture, update this decision and the production guard. Until then, use synthetic data for Gemini development and keep deterministic child learning features available.
 
 ## Provider review
 
@@ -22,6 +22,10 @@ The current Gemini implementation may be used only for development with syntheti
 | Anthropic API | Anthropic says developers serving minors must follow additional guidelines | Exact product/model eligibility and retention terms require direct verification | Not selected yet |
 | Self-hosted open-weight models | No third-party hosted-model API age clause if inference is genuinely self-hosted; model licence and infrastructure terms still apply | Keep child audio/transcripts in controlled infrastructure; secure storage, backups, and monitoring | Candidate if provider approval fails |
 | Deterministic authored stories | No generative model receives child conversation data | Only collect the minimum data required for parent accounts and progress | Safe interim product mode |
+
+## What evidence would resolve the Gemini question?
+
+Request written clarification from Google Cloud/API support or the account team. Describe the exact flow: the adult parent authenticates, configures family rules and consent; the child uses the child-facing Little Light interface; the Little Light backend calls Gemini Live and the safeguarding classifier; no child API key is exposed; explain exactly what child audio/transcripts/context are sent and how they are retained. Ask whether this is permitted under the current Gemini API Additional Terms and, separately, under any Google Cloud/Vertex AI contract that Google proposes. Ask for the exact contractual provision or amendment, not only a general product-safety statement. A response that only confirms parental consent or prompt safeguards does not resolve the service-use restriction.
 
 ## OpenAI candidate — conditions before any child data
 
