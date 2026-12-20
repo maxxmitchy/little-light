@@ -30,6 +30,7 @@ import {
   type ChildProfile,
 } from '../shared/types.ts';
 import { LearningLibrarySection } from './LearningLibrarySection.tsx';
+import { CurriculumMapSection } from './CurriculumMapSection.tsx';
 import { getDailyDiscovery } from '../shared/dailyDiscovery.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 import { SafeguardingSection } from './SafeguardingSection.tsx';
@@ -1156,15 +1157,18 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
 
         {/* 4. LEARNING THEMES & BIBLICAL STORIES */}
         {activeTab === 'library' && (
-          <LearningLibrarySection
-            defaultAgeBand={selectedChild ? getAgeBand(selectedChild.age) : '4-5'}
-            canLaunchStory={Boolean(selectedChild)}
-            onLaunchStory={(storyId) => {
-              if (selectedChild) {
-                onLaunchChildMode(selectedChild, storyId);
-              }
-            }}
-          />
+          <div className="space-y-8">
+            <CurriculumMapSection ageBand={selectedChild ? getAgeBand(selectedChild.age) : '4-5'} />
+            <LearningLibrarySection
+              defaultAgeBand={selectedChild ? getAgeBand(selectedChild.age) : '4-5'}
+              canLaunchStory={Boolean(selectedChild)}
+              onLaunchStory={(storyId) => {
+                if (selectedChild) {
+                  onLaunchChildMode(selectedChild, storyId);
+                }
+              }}
+            />
+          </div>
         )}
 
         {/* 5. SESSION SETTINGS */}
