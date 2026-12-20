@@ -687,6 +687,13 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             },
           });
 
+          // A client can disconnect while Firebase or Gemini startup is still in flight.
+          if (finalized || clientWs.readyState !== clientWs.OPEN) {
+            try { liveSession?.close(); } catch { /* ignore upstream close race */ }
+            liveSession = null;
+            return;
+          }
+
           // Build a tailored opening spark based on parent hint, Sunday, after-school, or requested story
           let openingPrompt = `Start the conversation right now with a warm, cheerful greeting for ${child.nickname}!`;
           if (msg.contextHint === 'sunday_church') {
