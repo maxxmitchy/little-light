@@ -137,6 +137,14 @@ export class GeminiLiveVoiceAdapter implements VoiceProviderAdapter {
     let consecutiveSilenceNudges = 0;
     let aiCurrentlySpeaking = false;
     let finalized = false;
+    let starting = false;
+    let sessionReady = false;
+    const startDeadline = setTimeout(() => {
+      if (!starting && !liveSession) {
+        safeSend(clientWs, { type: 'error', code: 'START_TIMEOUT', message: 'Please reconnect and ask a parent to start the session again.' });
+        clientWs.close(1008, 'Start timeout');
+      }
+    }, 10000);
     let safeguardingFlagged = false;
     let currentTurnSafeguardingFlagged = false;
     let pendingOutputAudio: string[] = [];
@@ -378,7 +386,8 @@ Speak the following calm reassurance gently in your own warm voice, without aski
       }
 
       if (msg.type === 'start') {
-        if (liveSession) return;
+        if (starting || liveSession) return;
+        starting = true;
         try {
           const decoded = await adminAuth.verifyIdToken(msg.token);
           const parent = await getOrCreateParent(
@@ -487,6 +496,8 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             },
             callbacks: {
               onopen: () => {
+                sessionReady = true;
+                clearTimeout(startDeadline);
                 safeSend(clientWs, {
                   type: 'ready',
                   sessionId: dbSessionId,
@@ -659,12 +670,23 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             message:
               'Unable to start the live voice companion right now. Please check your connection and try again.',
           });
+          clearTimeout(startDeadline);
           clientWs.close();
         }
         return;
       }
 
-      if (msg.type === 'audio' && liveSession) {
+      if (msg.type === 'audio' && liveSession && sessionReady) {
+        if (
+          typeof msg.audio !== 'string' ||
+          msg.audio.length === 0 ||
+          msg.audio.length > 64 * 1024 ||
+          !/^[A-Za-z0-9+/]+={0,2}$/.test(msg.audio)
+        ) {
+          safeSend(clientWs, { type: 'error', message: 'Invalid or oversized audio frame.' });
+          await finalizeSession('invalid_audio');
+          return;
+        }
         try {
           liveSession.sendRealtimeInput({
             audio: {
