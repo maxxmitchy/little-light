@@ -1,5 +1,6 @@
 import type { SafeguardingEvaluationResult } from '../shared/types.ts';
 import { ai } from './geminiClients.ts';
+import { classifierUnavailableResult } from './safeguardingResult.ts';
 
 const CALM_GENERAL_RESPONSE =
   'Thank you for telling me, my friend. You are not in trouble at all, and you did nothing wrong. When something feels scary or unsafe, please talk right away to a safe, trusted grown-up like a teacher, grandparent, aunt, uncle, or another safe helper.';
@@ -189,14 +190,5 @@ Return strict JSON matching the schema. Never interrogate or ask leading questio
   }
 
   // A failed or malformed safety classifier is an unknown-risk state, never a safe result.
-  return {
-    flagged: true,
-    severity: 'critical',
-    category: 'classifier_unavailable',
-    caregiverImplicated: false,
-    recommendedSpokenResponse:
-      'Let us pause our chat for now. Please find a trusted grown-up to sit with you. You have done nothing wrong.',
-    escalationGuidance:
-      'The independent safeguarding classifier was unavailable or returned invalid output. The session must be paused and the operational failure reviewed before service resumes.',
-  };
+  return classifierUnavailableResult();
 }
