@@ -42,6 +42,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('end') }),
 ]);
 type ClientMessage = z.infer<typeof clientMessageSchema>;
+type SparkTopic = 'church' | 'school' | 'game' | 'story';
 
 const SHOW_PICTURE_CARD_TOOL: FunctionDeclaration = {
   name: 'show_picture_card',
@@ -715,7 +716,7 @@ Speak the following calm reassurance gently in your own warm voice, without aski
         consecutiveSilenceNudges = 0;
         clearSilenceTimer();
         const topicMap: Record<
-          ClientSparkTopicPayload['topic'],
+          SparkTopic,
           { cardId: string; prompt: string }
         > = {
           church: {
