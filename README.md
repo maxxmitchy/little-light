@@ -39,7 +39,7 @@ Use fabricated child names and synthetic conversations only.
 - `npm test` — Node test runner for unit tests.
 - `npm run build` — production frontend build.
 - `npm run db:migrate` — apply ordered SQL migrations.
-- `npm run ops:maintenance` — expire conversation summaries, close stale sessions, and delete expired rate-limit buckets. Schedule this as a Cloud Run Job or equivalent; it is not automatically scheduled by the web server.
+- `npm run ops:maintenance` — expire conversation summaries, close stale sessions, delete expired rate-limit buckets, and retry pending parent account deletions. Schedule this as a Cloud Run Job or equivalent; it is not automatically scheduled by the web server.
 
 ## Database migrations
 
