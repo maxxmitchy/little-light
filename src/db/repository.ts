@@ -24,7 +24,7 @@ export function hashPin(pin: string): string {
 }
 
 export function verifyPin(pin: string, storedHash: string | null): boolean {
-  if (!storedHash) return true;
+  if (!storedHash || !/^\d{4}$/.test(pin)) return false;
   const [salt, expectedHex] = storedHash.split(':');
   if (!salt || !expectedHex) return false;
   const derived = crypto.scryptSync(pin, salt, 32);
