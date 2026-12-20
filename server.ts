@@ -552,7 +552,10 @@ async function startServer() {
     configuredOrigins.push('http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000', 'http://127.0.0.1:3000');
   }
   const allowedOrigins = new Set(configuredOrigins);
-  const maxWebSocketConnections = Math.max(1, Number(process.env.MAX_WEBSOCKET_CONNECTIONS || 100));
+  const configuredMaxWebSocketConnections = Number(process.env.MAX_WEBSOCKET_CONNECTIONS || 100);
+  const maxWebSocketConnections = Number.isInteger(configuredMaxWebSocketConnections) && configuredMaxWebSocketConnections > 0
+    ? Math.min(500, configuredMaxWebSocketConnections)
+    : 100;
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 256 * 1024,
