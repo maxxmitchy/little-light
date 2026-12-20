@@ -421,6 +421,15 @@ Speak the following calm reassurance gently in your own warm voice, without aski
             decoded.email ?? '',
             decoded.name ?? '',
           );
+          if (!parent.parentPinHash) {
+            safeSend(clientWs, {
+              type: 'error',
+              code: 'PARENT_PIN_REQUIRED',
+              message: 'A parent must configure a Parent PIN before starting a child session.',
+            });
+            clientWs.close(1008, 'Parent PIN required');
+            return;
+          }
           const consent = await getLatestConsent(parent.id);
           if (!consent || consent.consentVersion !== '1.2') {
             safeSend(clientWs, {
