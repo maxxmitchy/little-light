@@ -129,7 +129,8 @@ export interface SafeguardingEvaluationResult {
     | 'secrecy_coercion'
     | 'medical_or_crisis'
     | 'personal_info_exposure'
-    | 'emotional_distress';
+    | 'emotional_distress'
+    | 'classifier_unavailable';
   caregiverImplicated: boolean;
   recommendedSpokenResponse: string;
   escalationGuidance: string;
