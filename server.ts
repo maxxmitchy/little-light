@@ -239,7 +239,7 @@ async function startServer() {
   });
 
   // Verifiable Parental Consent
-  app.post('/api/consent', requireAuth, rateLimit(5), async (req: AuthRequest, res) => {
+  app.post('/api/consent', rateLimit(5), requireAuth, async (req: AuthRequest, res) => {
     const parsed = consentSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'All parental consent confirmations and your full name are required.' });
@@ -260,7 +260,7 @@ async function startServer() {
     }
   });
 
-  app.get('/api/parent/export', requireAuth, rateLimit(3), async (req: AuthRequest, res) => {
+  app.get('/api/parent/export', rateLimit(3), requireAuth, async (req: AuthRequest, res) => {
     try {
       const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
       const data = await exportParentData(parent.id);
@@ -274,7 +274,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/parent/delete-account', requireAuth, rateLimit(2), async (req: AuthRequest, res) => {
+  app.post('/api/parent/delete-account', rateLimit(2), requireAuth, async (req: AuthRequest, res) => {
     const authAgeSeconds = Math.floor(Date.now() / 1000) - Number(req.user!.auth_time || 0);
     if (req.user!.email_verified !== true || authAgeSeconds < 0 || authAgeSeconds > 300) {
       res.status(401).json({
@@ -317,7 +317,7 @@ async function startServer() {
   });
 
   // Consent withdrawal is auditable, blocks new sessions, and purges conversation summaries.
-  app.post('/api/consent/withdraw', requireAuth, rateLimit(5), async (req: AuthRequest, res) => {
+  app.post('/api/consent/withdraw', rateLimit(5), requireAuth, async (req: AuthRequest, res) => {
     try {
       const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
       const withdrawn = await withdrawLatestConsent(parent.id);
@@ -335,7 +335,7 @@ async function startServer() {
   });
 
   // Parent Account & Privacy Settings
-  app.patch('/api/parent/settings', requireAuth, rateLimit(30), async (req: AuthRequest, res) => {
+  app.patch('/api/parent/settings', rateLimit(30), requireAuth, async (req: AuthRequest, res) => {
     const parsed = parentSettingsSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid settings values provided.' });
@@ -366,7 +366,7 @@ async function startServer() {
   });
 
   // Verify Parent Gate PIN (for exiting Child Mode safely)
-  app.post('/api/parent/verify-pin', requireAuth, rateLimit(5), async (req: AuthRequest, res) => {
+  app.post('/api/parent/verify-pin', rateLimit(5), requireAuth, async (req: AuthRequest, res) => {
     const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
     try {
       const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
@@ -378,7 +378,7 @@ async function startServer() {
   });
 
   // Child Profiles CRUD
-  app.post('/api/children', requireAuth, rateLimit(20), async (req: AuthRequest, res) => {
+  app.post('/api/children', rateLimit(20), requireAuth, async (req: AuthRequest, res) => {
     const parsed = childSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Please provide a valid nickname and age between 2 and 6.' });
@@ -395,7 +395,7 @@ async function startServer() {
     }
   });
 
-  app.patch('/api/children/:id', requireAuth, rateLimit(30), async (req: AuthRequest, res) => {
+  app.patch('/api/children/:id', rateLimit(30), requireAuth, async (req: AuthRequest, res) => {
     const childId = Number(req.params.id);
     if (!Number.isInteger(childId) || childId <= 0) {
       res.status(400).json({ error: 'Invalid child profile ID.' });
@@ -421,7 +421,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/children/:id', requireAuth, rateLimit(15), async (req: AuthRequest, res) => {
+  app.delete('/api/children/:id', rateLimit(15), requireAuth, async (req: AuthRequest, res) => {
     const childId = Number(req.params.id);
     if (!Number.isInteger(childId) || childId <= 0) {
       res.status(400).json({ error: 'Invalid child profile ID.' });
@@ -443,7 +443,7 @@ async function startServer() {
   });
 
   // Conversation Session Deletion & Retention Controls
-  app.delete('/api/sessions/:id', requireAuth, rateLimit(30), async (req: AuthRequest, res) => {
+  app.delete('/api/sessions/:id', rateLimit(30), requireAuth, async (req: AuthRequest, res) => {
     const sessionId = Number(req.params.id);
     if (!Number.isInteger(sessionId) || sessionId <= 0) {
       res.status(400).json({ error: 'Invalid session ID.' });
@@ -464,7 +464,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/sessions/purge', requireAuth, rateLimit(10), async (req: AuthRequest, res) => {
+  app.post('/api/sessions/purge', rateLimit(10), requireAuth, async (req: AuthRequest, res) => {
     const childId = req.body?.childId ? Number(req.body.childId) : undefined;
     try {
       const parent = await getOrCreateParent(req.user!.uid, req.user!.email ?? '', req.user!.name ?? '');
@@ -485,7 +485,7 @@ async function startServer() {
   });
 
   // Live Voice Preview (Gemini 3.8 Flash Lite TTS)
-  app.post('/api/voices/preview', requireAuth, rateLimit(15), async (req: AuthRequest, res) => {
+  app.post('/api/voices/preview', rateLimit(15), requireAuth, async (req: AuthRequest, res) => {
     const voiceName = typeof req.body?.voiceName === 'string' ? req.body.voiceName : 'Zephyr';
     try {
       const audioBase64 = await conversationAIService.generateVoiceSample(voiceName);
@@ -497,7 +497,7 @@ async function startServer() {
   });
 
   // Independent Safeguarding Verification Endpoint (Parent Dashboard test tool)
-  app.post('/api/safeguarding/test', requireAuth, rateLimit(20), async (req: AuthRequest, res) => {
+  app.post('/api/safeguarding/test', rateLimit(20), requireAuth, async (req: AuthRequest, res) => {
     const utterance = typeof req.body?.utterance === 'string' ? req.body.utterance.trim() : '';
     const age = Number(req.body?.age) || 4;
     const logEvent = Boolean(req.body?.logEvent);
@@ -580,9 +580,29 @@ async function startServer() {
       socket.destroy();
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit('connection', ws, req);
-    });
+
+    const forwardedFor = req.headers['x-forwarded-for'];
+    const forwardedIp = typeof forwardedFor === 'string'
+      ? forwardedFor.split(',').pop()?.trim()
+      : undefined;
+    const remoteIp = isProduction ? forwardedIp || req.socket.remoteAddress || 'unknown' : req.socket.remoteAddress || 'unknown';
+    void consumeRateLimit(`${remoteIp}:ws-upgrade`, 30)
+      .then((allowed) => {
+        if (!allowed) {
+          socket.write('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60\r\nConnection: close\r\n\r\n');
+          socket.destroy();
+          return;
+        }
+        if (socket.destroyed) return;
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit('connection', ws, req);
+        });
+      })
+      .catch((error) => {
+        console.error('[WebSocket] Upgrade rate-limit check failed:', error);
+        socket.write('HTTP/1.1 503 Service Unavailable\r\nRetry-After: 10\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+      });
   });
 
   wss.on('connection', (ws, req) => {
