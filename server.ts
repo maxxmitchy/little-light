@@ -89,6 +89,10 @@ const childSchema = z.object({
 
 const parentSettingsSchema = z.object({
   displayName: z.string().trim().max(80).optional(),
+  timezone: z.string().trim().min(1).max(64).refine((value) => {
+    try { new Intl.DateTimeFormat('en-US', { timeZone: value }).format(); return true; }
+    catch { return false; }
+  }, 'Please provide a valid IANA timezone.').optional(),
   dataRetentionDays: z.number().int().min(1).max(365).optional(),
   storeLongTermMemory: z.boolean().optional(),
   pushNotificationsEnabled: z.boolean().optional(),
@@ -191,6 +195,7 @@ async function startServer() {
           uid: parent.uid,
           email: parent.email,
           displayName: parent.displayName,
+          timezone: parent.timezone,
           hasParentPin: Boolean(parent.parentPinHash),
           dataRetentionDays: parent.dataRetentionDays,
           storeLongTermMemory: parent.storeLongTermMemory,
@@ -252,6 +257,7 @@ async function startServer() {
           uid: updated.uid,
           email: updated.email,
           displayName: updated.displayName,
+          timezone: updated.timezone,
           hasParentPin: Boolean(updated.parentPinHash),
           dataRetentionDays: updated.dataRetentionDays,
           storeLongTermMemory: updated.storeLongTermMemory,
