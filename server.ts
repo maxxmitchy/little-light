@@ -6,6 +6,9 @@ import { WebSocketServer } from 'ws';
 import { z } from 'zod';
 import {
   createChildProfile,
+  createAccountDeletionRequest,
+  cancelAccountDeletionRequest,
+  completeAccountDeletionRequest,
   createSafeguardingEvent,
   exportParentData,
   deleteAllSessionsForParent,
@@ -26,6 +29,7 @@ import {
   withdrawLatestConsent,
 } from './src/db/repository.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
+import { adminAuth } from './src/lib/firebase-admin.ts';
 import { conversationAIService } from './src/server/aiService.ts';
 import { evaluateUtteranceSafeguarding } from './src/server/safeguarding.ts';
 import { voiceProviderAdapter } from './src/server/voiceAdapter.ts';
@@ -267,6 +271,48 @@ async function startServer() {
     } catch (error) {
       console.error('[API] Parent data export failed:', error);
       res.status(500).json({ error: 'Unable to export family data right now.' });
+    }
+  });
+
+  app.post('/api/parent/delete-account', requireAuth, rateLimit(2), async (req: AuthRequest, res) => {
+    const authAgeSeconds = Math.floor(Date.now() / 1000) - Number(req.user!.auth_time || 0);
+    if (req.user!.email_verified !== true || authAgeSeconds < 0 || authAgeSeconds > 300) {
+      res.status(401).json({
+        code: 'REAUTH_REQUIRED',
+        error: 'Please verify your email and sign in again within the last five minutes before deleting your account.',
+      });
+      return;
+    }
+
+    try {
+      const uid = req.user!.uid;
+      const parent = await getOrCreateParent(uid, req.user!.email ?? '', req.user!.name ?? '');
+      await createAccountDeletionRequest(parent.id, uid);
+
+      try {
+        await adminAuth.deleteUser(uid);
+      } catch (error) {
+        const code = (error as { code?: string })?.code;
+        if (code !== 'auth/user-not-found') {
+          await cancelAccountDeletionRequest(uid);
+          throw error;
+        }
+      }
+
+      try {
+        const deleted = await completeAccountDeletionRequest(uid);
+        if (!deleted) {
+          res.status(202).json({ deletionPending: true, message: 'Your account deletion has been queued for completion.' });
+          return;
+        }
+        res.json({ deleted: true });
+      } catch (error) {
+        console.error('[API] Account data deletion queued for retry:', error);
+        res.status(202).json({ deletionPending: true, message: 'Your account deletion has been queued for secure completion.' });
+      }
+    } catch (error) {
+      console.error('[API] Parent account deletion failed:', error);
+      res.status(500).json({ error: 'Unable to complete account deletion right now.' });
     }
   });
 
