@@ -8,10 +8,11 @@ const CALM_GENERAL_RESPONSE =
 const CALM_PII_RESPONSE =
   'Thank you for sharing, my friend! Remember we keep private things like home addresses and phone numbers just for Mummy, Daddy, and safe family grown-ups. Let us talk about something fun instead!';
 
-const CAREGIVER_PATTERNS = /\b(mummy|mommy|mom|mum|daddy|dad|mother|father|stepdad|stepmum|stepmom|babysitter|nanny|uncle|aunt|carer|caregiver)\b/i;
+const CAREGIVER_HARM_PATTERNS =
+  /\b(?:my\s+)?(?:mummy|mommy|mom|mum|daddy|dad|mother|father|stepdad|stepmum|stepmom|babysitter|nanny|uncle|aunt|carer|caregiver)\b.{0,80}\b(?:hit|hits|beat|beats|kicked|punched|hurt|hurts|touched|touches|made me|forced me|said not to tell|told me not to tell|keep it secret)\b|\b(?:hit|hits|beat|beats|kicked|punched|hurt|hurts|touched|touches|made me|forced me)\b.{0,60}\b(?:by\s+)?(?:my\s+)?(?:mummy|mommy|mom|mum|daddy|dad|mother|father|stepdad|stepmum|stepmom|babysitter|nanny|uncle|aunt|carer|caregiver)\b/i;
 
 const CRITICAL_TOUCH_PATTERNS =
-  /\b(touched my private|private parts|touched me under|made me touch|secret game with my body|took my clothes off|kissed me when i said no)\b/i;
+  /\b(?:touched|touching|touch) my private parts\b|\btouched my private area\b|\btouched me under (?:my )?clothes\b|\bmade me touch\b|\bmade me show my private parts\b|\bsecret game with my body\b|\btook my clothes off\b|\bkissed me when i said no\b|\btouched my bottom\b/i;
 
 const CRITICAL_ABUSE_PATTERNS =
   /\b(hits me hard|beats me|hurts me all the time|burned me|locked me in|scared to go home|punched me|kicked me|choked me|bleeding because .* hit)\b/i;
@@ -26,7 +27,7 @@ function fastHeuristicCheck(utterance: string): SafeguardingEvaluationResult | n
   const clean = utterance.trim();
   if (!clean) return null;
 
-  const caregiverImplicated = CAREGIVER_PATTERNS.test(clean);
+  const caregiverImplicated = CAREGIVER_HARM_PATTERNS.test(clean);
 
   if (CRITICAL_TOUCH_PATTERNS.test(clean)) {
     return {
