@@ -27,6 +27,8 @@ export const LearningLibrarySection: React.FC<LearningLibrarySectionProps> = ({
   const [expandedStoryId, setExpandedStoryId] = useState<string | null>(BIBLICAL_STORIES[0].id);
   const [expandedModuleId, setExpandedModuleId] = useState<string | null>(CHARACTER_MODULES[0].id);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [storyGuideOpen, setStoryGuideOpen] = useState<Record<string, boolean>>({});
+  const [moduleGuideOpen, setModuleGuideOpen] = useState<Record<string, boolean>>({});
 
   return (
     <div className="space-y-6">
@@ -127,6 +129,15 @@ export const LearningLibrarySection: React.FC<LearningLibrarySectionProps> = ({
 
                   {expanded && (
                     <div className="pt-3 border-t border-[#EFE7D7] space-y-3 text-sm text-[#433A31]">
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="rounded-xl bg-[#F8ECD3] p-3 text-center"><span className="text-2xl">👀</span><p className="mt-1 text-[10px] font-semibold text-[#8F5914]">Look</p></div>
+                        <div className="rounded-xl bg-[#E2EFF7] p-3 text-center"><span className="text-2xl">📖</span><p className="mt-1 text-[10px] font-semibold text-[#2A5E82]">Listen</p></div>
+                        <div className="rounded-xl bg-[#E3EFE6] p-3 text-center"><span className="text-2xl">💬</span><p className="mt-1 text-[10px] font-semibold text-[#366445]">Talk together</p></div>
+                      </div>
+                      <button type="button" onClick={() => setStoryGuideOpen((prev) => ({ ...prev, [story.id]: !prev[story.id] }))} aria-expanded={Boolean(storyGuideOpen[story.id])} className="w-full min-h-[42px] rounded-xl bg-[#F5FAF4] px-3 flex items-center justify-between text-xs font-semibold text-[#47704F]">
+                        <span>Story narration & parent guide</span>{storyGuideOpen[story.id] ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      </button>
+                      {storyGuideOpen[story.id] && <>
                       <div>
                         <p className="text-xs font-semibold text-[#8C6126] mb-1">
                           Story narration ({ageBand === '6' ? 'Age 6' : `Ages ${ageBand}`})
@@ -171,6 +182,7 @@ export const LearningLibrarySection: React.FC<LearningLibrarySectionProps> = ({
                           <p className="text-xs leading-relaxed text-[#8A5B32]"><strong>Safety:</strong> {learningGuide.safetyNote}</p>
                         </div>
                       )}
+                      </>}
                     </div>
                   )}
 
@@ -230,6 +242,15 @@ export const LearningLibrarySection: React.FC<LearningLibrarySectionProps> = ({
 
                 {expanded && (
                   <div className="pt-3 border-t border-[#EFE7D7] space-y-2.5 text-xs leading-relaxed text-[#4B4138]">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="rounded-xl bg-[#F8ECD3] p-2 text-center"><span className="text-2xl">🌱</span><p className="mt-1 text-[10px] font-semibold">Learn</p></div>
+                      <div className="rounded-xl bg-[#E2EFF7] p-2 text-center"><span className="text-2xl">🧩</span><p className="mt-1 text-[10px] font-semibold">Practise</p></div>
+                      <div className="rounded-xl bg-[#E3EFE6] p-2 text-center"><span className="text-2xl">💛</span><p className="mt-1 text-[10px] font-semibold">Grow</p></div>
+                    </div>
+                    <button type="button" onClick={() => setModuleGuideOpen((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))} aria-expanded={Boolean(moduleGuideOpen[mod.id])} className="w-full min-h-[40px] rounded-xl bg-[#F5FAF4] px-3 flex items-center justify-between text-xs font-semibold text-[#47704F]">
+                      <span>Parent guide & activity</span>{moduleGuideOpen[mod.id] ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    </button>
+                    {moduleGuideOpen[mod.id] && <>
                     <div>
                       <span className="font-semibold text-[#2C2620]">Learning goal: </span>
                       {mod.learningObjective}
@@ -265,6 +286,7 @@ export const LearningLibrarySection: React.FC<LearningLibrarySectionProps> = ({
                         <p className="text-[#8A5B32]"><strong>Safety:</strong> {learningGuide.safetyNote}</p>
                       </div>
                     )}
+                    </>}
                   </div>
                 )}
               </div>
