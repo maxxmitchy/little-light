@@ -80,6 +80,8 @@ export async function updateParentSettings(
     }
     if (updates.parentPin !== undefined) {
       patch.parentPinHash = updates.parentPin ? hashPin(updates.parentPin) : null;
+      patch.parentPinFailedAttempts = 0;
+      patch.parentPinLockedUntil = null;
     }
 
     const result = await db
@@ -90,6 +92,38 @@ export async function updateParentSettings(
     return result[0];
   } catch (error) {
     handleDbError('updateParentSettings', error);
+  }
+}
+
+export async function verifyParentPin(parentId: number, pin: string): Promise<boolean> {
+  try {
+    const rows = await db.select().from(parents).where(eq(parents.id, parentId)).limit(1);
+    const parent = rows[0];
+    if (!parent?.parentPinHash) return false;
+
+    const now = new Date();
+    if (parent.parentPinLockedUntil && parent.parentPinLockedUntil > now) return false;
+
+    const valid = verifyPin(pin, parent.parentPinHash);
+    if (valid) {
+      await db.update(parents).set({
+        parentPinFailedAttempts: 0,
+        parentPinLockedUntil: null,
+        updatedAt: now,
+      }).where(eq(parents.id, parentId));
+      return true;
+    }
+
+    const failedAttempts = parent.parentPinFailedAttempts + 1;
+    const shouldLock = failedAttempts >= 5;
+    await db.update(parents).set({
+      parentPinFailedAttempts: shouldLock ? 0 : failedAttempts,
+      parentPinLockedUntil: shouldLock ? new Date(now.getTime() + 15 * 60 * 1000) : null,
+      updatedAt: now,
+    }).where(eq(parents.id, parentId));
+    return false;
+  } catch (error) {
+    handleDbError('verifyParentPin', error);
   }
 }
 
