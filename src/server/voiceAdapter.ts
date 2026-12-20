@@ -278,6 +278,11 @@ Speak the following calm reassurance gently in your own warm voice, without aski
           caregiverImplicated: evaluation.caregiverImplicated,
           message: evaluation.recommendedSpokenResponse,
         });
+
+        if (evaluation.category === 'classifier_unavailable') {
+          // Do not keep a child session running when the independent safety check is unavailable.
+          await finalizeSession('safeguarding');
+        }
       }
     };
 
