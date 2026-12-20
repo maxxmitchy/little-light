@@ -66,7 +66,7 @@ const consentSchema = z.object({
   acceptedSafeguardingPolicy: z.literal(true),
   acceptedNoRawAudioStorage: z.literal(true),
   acceptedAgeVerification: z.literal(true),
-  acceptedProactiveEngagement: z.boolean().default(true),
+  acceptedProactiveEngagement: z.boolean().default(false),
 });
 
 const childSchema = z.object({
@@ -76,7 +76,7 @@ const childSchema = z.object({
   voiceName: z.string().trim().min(2).max(40).default('Zephyr'),
   maxSessionMinutes: z.number().int().min(3).max(45).default(15),
   allowedStartHour: z.number().int().min(0).max(23).default(7),
-  allowedEndHour: z.number().int().min(1).max(23).default(20),
+  allowedEndHour: z.number().int().min(0).max(23).default(20),
   learningFocus: z.string().max(400).default('kindness,honesty,gratitude'),
   parentApprovedMemory: z.string().max(300).default(''),
   enableProactiveNudges: z.boolean().default(true),
